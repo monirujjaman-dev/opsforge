@@ -11,13 +11,13 @@ curl -fsSL https://raw.githubusercontent.com/monirujjaman-dev/opsforge/main/inst
 Pin a release rather than following latest:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/monirujjaman-dev/opsforge/main/install.sh | sudo env OPFORGE_VERSION=v0.2.0 bash
+curl -fsSL https://raw.githubusercontent.com/monirujjaman-dev/opsforge/main/install.sh | sudo env OPFORGE_VERSION=v0.3.0 bash
 ```
 
 Override the repository if you publish under a different owner/name:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/monirujjaman-dev/opsforge/main/install.sh | sudo env OPFORGE_REPOSITORY=OWNER/REPO OPFORGE_VERSION=v0.2.0 bash
+curl -fsSL https://raw.githubusercontent.com/monirujjaman-dev/opsforge/main/install.sh | sudo env OPFORGE_REPOSITORY=OWNER/REPO OPFORGE_VERSION=v0.3.0 bash
 ```
 
 The installer requires `curl`, `tar`, `sha256sum`, `grep`, `install`, and Python 3. It downloads the release archive and `SHA256SUMS` over HTTPS, verifies the archive, then installs to `/opt/opsforge` and creates `/usr/local/bin/opsforge`. It refuses to overwrite an existing installation. The checksum protects against transfer corruption and mismatched assets; it is not a cryptographic publisher signature. Review the script and release before running it as root.
@@ -27,14 +27,14 @@ The public command is not live until the repository is published and the matchin
 ## Supported baseline
 
 - Ubuntu 22.04/24.04 and Debian 12+ are the initial targets.
-- Bash 5+, Git, Gum, jq, yq, curl and flock are required for the interactive shell.
+- Bash 5+, Git, Gum, jq, yq, curl and flock are required for the interactive shell. Docker Engine with the Compose plugin is required for Docker Compose or Dockerfile hosting.
 - Docker, Restic and database-native tools are optional until their feature is used.
 
 ## Install dependencies
 
 Install Git, jq, curl, util-linux (flock), ShellCheck and Bats from your distribution. Install Gum from Charmbracelet's official instructions and Mike Farah yq from its official release/package instructions. Verify that `yq --version` reports Mike Farah yq; the Python yq package is not compatible.
 
-Install Docker Engine and Compose plugin only if using Docker hosting. Install Restic for backup operations. Install the relevant native client for each database engine.
+Install Docker Engine and Compose plugin for Docker Compose hosting; Docker Engine alone is sufficient for standalone Dockerfile hosting. Install Restic for backup operations. Install the relevant native client for each database engine (`sqlcmd` for SQL Server backup). Scheduled backups additionally require a working systemd user manager; enable lingering if timers must run while logged out.
 
 ## Install from a source checkout
 

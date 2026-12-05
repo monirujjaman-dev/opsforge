@@ -1,13 +1,15 @@
-# Feature support matrix — v0.1.0
+# Feature support matrix — v0.3.0
 
 | Area | Status | Notes |
 |---|---|---|
 | Gum CLI | Implemented | Interactive menus and basic components |
 | Server inspection | Implemented | Read-only host information |
 | Docker Compose lifecycle | Implemented | Uses compose file in registered app directory |
+| Dockerfile lifecycle | Basic | Builds a local image and runs a named container; supports one host/container port mapping and an optional env file |
 | systemd lifecycle | Implemented | Existing unit must already be configured |
 | Git clone/status/pull | Implemented | Pull requires clean working tree and fast-forward |
-| Docker Compose deploy | Basic | No generic app build/test pipeline DSL yet; inspect compose and health manually |
+| Docker Compose deploy | Basic | Compose config validation, build/up, optional HTTP health gate and Git rollback |
+| Dockerfile deploy | Basic | Builds a commit-tagged image, switches containers, retains old container until health passes; supports one port mapping and env file |
 | systemd deploy | Basic | Pull and restart; build/publish is expected in unit or external workflow |
 | PostgreSQL connectivity | Implemented | pg_isready |
 | MySQL/MariaDB connectivity | Implemented | mysqladmin |
@@ -16,9 +18,10 @@
 | PostgreSQL backup/restore | Implemented path | Logical pg_dump custom format; restore to new database |
 | MySQL/MariaDB backup/restore | Implemented path | Logical dump; restore to new database |
 | MongoDB backup/restore | Implemented path | mongodump archive; restore namespace remapping |
-| SQL Server backup/restore | Not implemented | Must use native backup/restore adapter in a later release |
+| SQL Server backup | Basic | Native BACKUP DATABASE via sqlcmd; SQL Server-local/shared backup path required |
+| SQL Server restore | Not implemented | Native restore and recovery verification remain future work |
 | S3-compatible storage | Implemented via Restic | Requires provider endpoint compatibility and valid credentials |
-| Scheduled unattended backups | Not implemented | Interactive scheduling is guidance only; worker rejects unspecified profile |
+| Scheduled unattended backups | Basic | systemd user timers; requires user manager, protected EnvironmentFile and optional lingering for boot-time runs |
 | Backup retention | Implemented command path | Restic forget/prune; operator confirmation required |
 | Logs | Implemented | Docker, systemd and OpsForge logs |
 | Monitoring | Basic | On-demand host inspection |
@@ -32,4 +35,23 @@ This matrix is deliberately conservative. Test all workflows against your exact 
 - Public GitHub release installer with SHA-256 archive verification (requires published release assets).
 - Optional HTTP health-check gating for Docker Compose deployments. Set `health.enabled: true` and a full `http://` or `https://` `health.endpoint` in an application profile. The deploy polls up to 12 times at five-second intervals (each request has a five-second timeout). The deploy waits for the endpoint and enters the existing Git rollback path if it does not become healthy.
 
-The checksum manifest is not a signed provenance statement. Review release artifacts and installer source before root installation. Scheduled backup execution, SQL Server native backup/restore, robust systemd deployment health checks, proxy configuration management, and multi-host orchestration remain outside this release.
+The GitHub Actions workflows use `actions/checkout@v6` and `softprops/action-gh-release@v3`, which target the Node.js 24 Actions runtime. The checksum manifest is not a signed provenance statement. Review release artifacts and installer source before root installation. Robust systemd deployment health checks, proxy configuration management, SQL Server restore, and multi-host orchestration remain outside this release.
+
+
+## v0.2.0 Dockerfile notes
+
+- Register the application with hosting type `dockerfile`.
+- The Dockerfile path is relative to the registered application directory; build context is that directory.
+- `deployment.port` maps the same host and container TCP port (`HOST:CONTAINER` with identical values).
+- `deployment.env_file` is optional and should point to a file outside the Git checkout where possible. Keep it mode `0600`; never commit it.
+- Standalone Dockerfile mode currently does not configure custom networks, named volumes, multiple port mappings, build secrets, build arguments, or healthcheck commands. Use Docker Compose when the application needs those features.
+- On deployment, the previous container is renamed and retained until the new container starts and the optional HTTP health endpoint passes. Rollback is best-effort; validate it with your actual Docker daemon and application before production use.
+
+
+## v0.3.0 backup notes
+
+- Backup profiles bind one database profile to one S3-compatible storage profile.
+- Scheduled execution uses systemd user timers and a per-profile mode-0600 EnvironmentFile. Enable user lingering if jobs must continue after logout.
+- Backup catalog metadata is local JSONL; Restic remains the source of backup data and encryption.
+- Automatic retention is scoped by the profile tag; `prune` permanently removes unreferenced repository data.
+- SQL Server backup requires a SQL Server-local/shared backup directory accessible to both SQL Server and OpsForge. SQL Server restore is not yet supported.

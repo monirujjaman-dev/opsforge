@@ -4,7 +4,7 @@ database: production-db
 storage: primary-s3
 schedule:
   enabled: false
-  cron: "0 2 * * *"
+  on_calendar: "*-*-* 02:00:00"
 retention:
   daily: 7
   weekly: 4

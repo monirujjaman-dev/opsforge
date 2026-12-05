@@ -33,9 +33,154 @@ backup_database_interactive() {
   jq -n --arg id "$id" --arg database "$name" --arg engine "$engine" --arg repository "$RESTIC_REPOSITORY" --arg created "$(opsforge_timestamp)" '{id:$id,database:$database,engine:$engine,repository:$repository,created_at:$created,status:"success"}' > "$OPFORGE_DATA_DIR/operations/backup-$id.json"
   opsforge_audit "database-backup:$name" success; ui_success "Backup uploaded and recorded: $id"
 }
+
+backup_profile_dir="$OPFORGE_CONFIG_DIR/backups"
+
+backup_configure_repository_file() {
+  local storage_file="$1" endpoint bucket repo ak sk
+  [[ -f "$storage_file" ]] || { opsforge_error "Storage profile not found: $storage_file"; return 1; }
+  endpoint="$(yq -r '.endpoint // ""' "$storage_file")"
+  bucket="$(yq -r '.bucket // ""' "$storage_file")"
+  repo="$(yq -r '.repository // ""' "$storage_file")"
+  ak="$(yq -r '.access_key_env // ""' "$storage_file")"
+  sk="$(yq -r '.secret_key_env // ""' "$storage_file")"
+  [[ "$endpoint" == https://* && -n "$bucket" && -n "$repo" ]] || { opsforge_error 'Storage profile is incomplete or does not use HTTPS.'; return 2; }
+  [[ "$ak" =~ ^[A-Z_][A-Z0-9_]*$ && "$sk" =~ ^[A-Z_][A-Z0-9_]*$ ]] || { opsforge_error 'Storage credential environment variable names are invalid.'; return 2; }
+  export RESTIC_REPOSITORY="s3:${endpoint}/${bucket}/${repo}"
+  export AWS_DEFAULT_REGION="$(yq -r '.region // "us-east-1"' "$storage_file")"
+  export AWS_ACCESS_KEY_ID="${!ak:-}" AWS_SECRET_ACCESS_KEY="${!sk:-}"
+  [[ -n "$AWS_ACCESS_KEY_ID" && -n "$AWS_SECRET_ACCESS_KEY" && -n "${RESTIC_PASSWORD:-}" ]] || {
+    opsforge_error "Set $ak, $sk and RESTIC_PASSWORD in the process environment (use the profile's protected systemd EnvironmentFile for scheduled jobs)."; return 1;
+  }
+}
+
+backup_profile_run() {
+  local profile="$1" pf name database storage_file dbf engine host port db user envvar pass
+  local tmp dump_file checksum id output snapshot_id created catalog lockfile keep_d keep_w keep_m retention_status
+  opsforge_safe_name "$profile" || { opsforge_error 'Invalid backup profile identifier.'; return 2; }
+  pf="$backup_profile_dir/$profile.yml"
+  [[ -f "$pf" ]] || { opsforge_error "Backup profile not found: $profile"; return 1; }
+  name="$(yq -r '.name // ""' "$pf")"; database="$(yq -r '.database // ""' "$pf")"
+  [[ "$name" == "$profile" && -n "$database" ]] || { opsforge_error 'Backup profile name/database is missing or inconsistent.'; return 2; }
+  opsforge_safe_name "$database" || { opsforge_error 'Backup profile contains an invalid database profile identifier.'; return 2; }
+  local storage_name; storage_name="$(yq -r '.storage // ""' "$pf")"
+  opsforge_safe_name "$storage_name" || { opsforge_error 'Backup profile contains an invalid storage profile identifier.'; return 2; }
+  mkdir -p "$OPFORGE_DATA_DIR/backups"
+  local backup_lock_file="$OPFORGE_DATA_DIR/backups/profile-$profile.lock" backup_lock_fd
+  exec {backup_lock_fd}>"$backup_lock_file"
+  chmod 600 "$backup_lock_file"
+  flock -n "$backup_lock_fd" || { opsforge_error "A backup run for profile $profile is already active."; return 1; }
+  dbf="$OPFORGE_CONFIG_DIR/databases/$database.yml"
+  [[ -f "$dbf" ]] || { opsforge_error "Database profile not found: $database"; return 1; }
+  storage_file="$OPFORGE_CONFIG_DIR/storage/$(yq -r '.storage // ""' "$pf").yml"
+  [[ -f "$storage_file" ]] || { opsforge_error 'Storage profile referenced by backup profile was not found.'; return 1; }
+  opsforge_require restic || return $?
+  engine="$(yq -r '.engine' "$dbf")"; host="$(yq -r '.host' "$dbf")"; port="$(yq -r '.port' "$dbf")"
+  db="$(yq -r '.database' "$dbf")"; user="$(yq -r '.username' "$dbf")"; envvar="$(yq -r '.password_env' "$dbf")"
+  [[ "$envvar" =~ ^[A-Z_][A-Z0-9_]*$ ]] || { opsforge_error 'Database profile password_env is invalid.'; return 2; }
+  pass="${!envvar:-}"
+  [[ -n "$pass" ]] || { opsforge_error "Database credential variable $envvar is not set."; return 1; }
+  backup_configure_repository_file "$storage_file" || return $?
+  restic snapshots >/dev/null 2>&1 || { opsforge_error 'Restic repository is not initialized or cannot be accessed. Initialize it explicitly before scheduling backups.'; return 1; }
+  id="$(opsforge_id)"
+  if [[ "$engine" == mssql ]]; then
+    local mssql_backup_dir
+    mssql_backup_dir="$(yq -r '.backup_directory // ""' "$dbf")"
+    [[ -n "$mssql_backup_dir" ]] || { opsforge_error 'SQL Server profile is missing backup_directory. Re-register it with a SQL Server-local backup path.'; return 2; }
+    tmp="$mssql_backup_dir"; dump_file="$tmp/opsforge-${id}.bak"
+  else
+    tmp="$(mktemp -d "${TMPDIR:-/tmp}/opsforge-backup.XXXXXX")" || return 1
+    chmod 700 "$tmp"; dump_file="$tmp/opsforge-${id}.dump"
+  fi
+  opsforge_info "Creating $engine backup for database profile $database (profile: $profile)."
+  case "$engine" in
+    postgresql) opsforge_require pg_dump || { rm -rf "$tmp"; return 127; }; PGPASSWORD="$pass" pg_dump -h "$host" -p "$port" -U "$user" -d "$db" -Fc -f "$dump_file";;
+    mysql|mariadb) opsforge_require mysqldump || { rm -rf "$tmp"; return 127; }; MYSQL_PWD="$pass" mysqldump --single-transaction --routines --triggers -h "$host" -P "$port" -u "$user" "$db" > "$dump_file";;
+    mongodb)
+      opsforge_require mongodump || { rm -rf "$tmp"; return 127; }
+      local mongo_user mongo_pass mongo_uri
+      mongo_user="$(jq -rn --arg v "$user" '$v|@uri')"; mongo_pass="$(jq -rn --arg v "$pass" '$v|@uri')"
+      mongo_uri="mongodb://${mongo_user}:${mongo_pass}@${host}:${port}/${db}?authSource=admin"
+      jq -n --arg uri "$mongo_uri" '{uri:$uri}' > "$tmp/mongo-config.yml"; chmod 600 "$tmp/mongo-config.yml"
+      mongodump --config "$tmp/mongo-config.yml" --archive="$dump_file" --gzip;;
+    mssql)
+      opsforge_require sqlcmd || return 127
+      source "$OPSFORGE_ROOT/adapters/databases/mssql/backup.sh"
+      mssql_backup_database "$host" "$port" "$db" "$user" "$pass" "$tmp" "$dump_file" || { opsforge_error 'SQL Server native backup failed.'; rm -f -- "$dump_file"; return 1; }
+      ;;
+    *) opsforge_error "Unsupported database engine: $engine"; rm -rf "$tmp"; return 2;;
+  esac || { opsforge_error 'Database dump failed.'; rm -rf "$tmp"; return 1; }
+  [[ -s "$dump_file" ]] || { opsforge_error 'Database dump is empty; refusing to upload.'; if [[ "$engine" == mssql ]]; then rm -f -- "$dump_file"; else rm -rf "$tmp"; fi; return 1; }
+  checksum="$(sha256sum "$dump_file" | awk '{print $1}')"
+  printf '%s  %s\n' "$checksum" "$(basename "$dump_file")" > "$dump_file.sha256"
+  output="$tmp/restic-output.json"
+  if ! restic backup --json "$dump_file" "$dump_file.sha256" --tag opsforge --tag "database:$database" --tag "profile:$profile" --host "$(hostname)" > "$output" 2>&1; then
+    cat "$output" >&2; opsforge_error 'Restic upload failed.'; [[ "$engine" == mssql ]] && rm -f -- "$dump_file" "$dump_file.sha256"; [[ "$engine" == mssql ]] || rm -rf "$tmp"; return 1
+  fi
+  snapshot_id="$(jq -sr '[.[] | select(.message_type? == "summary") | .snapshot_id] | last // empty' "$output" 2>/dev/null || true)"
+  keep_d="$(yq -r '.retention.daily // 7' "$pf")"; keep_w="$(yq -r '.retention.weekly // 4' "$pf")"; keep_m="$(yq -r '.retention.monthly // 12' "$pf")"
+  retention_status=success
+  if [[ "$keep_d$keep_w$keep_m" =~ ^[0-9]+$ ]]; then
+    if ! restic forget --tag "profile:$profile" --keep-daily "$keep_d" --keep-weekly "$keep_w" --keep-monthly "$keep_m" --prune; then
+      retention_status=warning; opsforge_warn "Backup succeeded, but retention/prune failed for profile $profile. Review Restic output."
+    fi
+  else
+    retention_status=warning; opsforge_warn "Invalid retention values in profile $profile; skipped automatic retention."
+  fi
+  created="$(opsforge_timestamp)"; catalog="$OPFORGE_DATA_DIR/backups/catalog.jsonl"; lockfile="$OPFORGE_DATA_DIR/backups/catalog.lock"
+  mkdir -p "$(dirname "$catalog")"; touch "$catalog" "$lockfile"; chmod 600 "$catalog" "$lockfile"
+  jq -cn --arg id "$id" --arg profile "$profile" --arg database "$database" --arg engine "$engine" \
+    --arg storage "$(yq -r '.storage' "$pf")" --arg repository "$RESTIC_REPOSITORY" --arg snapshot_id "$snapshot_id" \
+    --arg created_at "$created" --arg checksum "$checksum" --arg host "$(hostname)" --arg retention_status "$retention_status" \
+    '{id:$id,profile:$profile,database:$database,engine:$engine,storage:$storage,repository:$repository,snapshot_id:$snapshot_id,created_at:$created_at,checksum_sha256:$checksum,host:$host,status:"success",retention_status:$retention_status}' \
+    | { flock -x 9; cat >> "$catalog"; } 9>"$lockfile"
+  if [[ "$engine" == mssql ]]; then rm -f -- "$dump_file" "$dump_file.sha256"; else rm -rf "$tmp"; fi
+  opsforge_audit "scheduled-backup:$profile:$database" success
+  opsforge_success "Backup completed. Catalog ID: $id${snapshot_id:+ | Restic snapshot: $snapshot_id}"
+}
+
+backup_profile_create() {
+  local name db storage schedule daily weekly monthly path
+  name="$(ui_input 'Backup profile identifier' 'nightly-production')" || return
+  opsforge_safe_name "$name" || { ui_error 'Invalid profile name.'; return 2; }
+  path="$backup_profile_dir/$name.yml"
+  [[ ! -e "$path" ]] || { ui_error 'A backup profile with this name already exists.'; return 2; }
+  db="$(database_pick)" || return; db="$(basename "$db" .yml)"
+  storage="$(storage_pick)" || return; storage="$(basename "$storage" .yml)"
+  schedule="$(ui_input 'systemd OnCalendar expression (e.g. *-*-* 02:00:00)' '*-*-* 02:00:00')" || return
+  command -v systemd-analyze >/dev/null 2>&1 && systemd-analyze calendar "$schedule" >/dev/null 2>&1 || { ui_error 'Invalid OnCalendar expression (systemd-analyze could not validate it).'; return 2; }
+  daily="$(ui_input 'Keep daily snapshots' '7')" || return; weekly="$(ui_input 'Keep weekly snapshots' '4')" || return; monthly="$(ui_input 'Keep monthly snapshots' '12')" || return
+  [[ "$daily$weekly$monthly" =~ ^[0-9]+$ ]] || { ui_error 'Retention values must be non-negative integers.'; return 2; }
+  jq -n --arg name "$name" --arg db "$db" --arg storage "$storage" --arg schedule "$schedule" \
+    --argjson daily "$daily" --argjson weekly "$weekly" --argjson monthly "$monthly" \
+    '{version:1,name:$name,database:$db,storage:$storage,schedule:{enabled:false,on_calendar:$schedule},retention:{daily:$daily,weekly:$weekly,monthly:$monthly}}' \
+    | yq -P - > "$path"
+  chmod 600 "$path"; ui_success "Created backup profile: $path"; opsforge_audit "backup-profile-create:$name" success
+}
+
+backup_catalog_list() {
+  local catalog="$OPFORGE_DATA_DIR/backups/catalog.jsonl"
+  [[ -s "$catalog" ]] || { opsforge_info 'No backup catalog entries yet.'; return 0; }
+  local rendered rows
+  rows="$(jq -r '[.created_at,.profile,.database,.engine,(.snapshot_id // "pending"),.status,.checksum_sha256] | @tsv' "$catalog")"
+  if command -v column >/dev/null 2>&1; then
+    rendered="$( { printf 'CREATED\tPROFILE\tDATABASE\tENGINE\tSNAPSHOT\tSTATUS\tSHA256\n'; printf '%s\n' "$rows"; } | column -t -s $'\t')"
+  else
+    rendered="CREATED  PROFILE  DATABASE  ENGINE  SNAPSHOT  STATUS  SHA256\n${rows//$'\t'/  }"
+  fi
+  if command -v gum >/dev/null 2>&1; then printf '%s\n' "$rendered" | gum pager; else printf '%s\n' "$rendered"; fi
+}
+
+backup_profile_pick() {
+  local files=() names=() f
+  while IFS= read -r f; do files+=("$f"); names+=("$(basename "$f" .yml)"); done < <(find "$backup_profile_dir" -maxdepth 1 -type f -name '*.yml' | sort)
+  ((${#files[@]})) || { ui_error 'No backup profiles found. Create one first.'; return 1; }
+  local n; n="$(ui_choose 'Select backup profile' "${names[@]}")" || return 1; printf '%s' "$n"
+}
+
 backup_menu() {
-  while true; do local c; c="$(ui_choose 'Backup & restore' 'Create database backup' 'List Restic snapshots' 'Restore database backup (guided)' 'Apply retention policy' 'Back')" || return
-    case "$c" in 'Create database backup') backup_database_interactive; ui_pause;; 'List Restic snapshots') backup_select_repository && restic snapshots --json | jq -r '.[] | [.id,.time,.hostname,(.tags|join(","))] | @tsv' | column -t -s $'\t' | gum pager; ui_pause;; 'Restore database backup (guided)') backup_restore_interactive; ui_pause;; 'Apply retention policy') backup_retention_interactive; ui_pause;; Back) return;; esac
+  while true; do local c; c="$(ui_choose 'Backup & restore' 'Create database backup' 'Create backup profile' 'Run backup profile now' 'View backup catalog' 'List Restic snapshots' 'Restore database backup (guided)' 'Apply retention policy' 'Back')" || return
+    case "$c" in 'Create database backup') backup_database_interactive; ui_pause;; 'Create backup profile') backup_profile_create; ui_pause;; 'Run backup profile now') local p; p="$(backup_profile_pick)" && backup_profile_run "$p"; ui_pause;; 'View backup catalog') backup_catalog_list; ui_pause;; 'List Restic snapshots') backup_select_repository && restic snapshots --json | jq -r '.[] | [.id,.time,.hostname,(.tags|join(","))] | @tsv' | column -t -s $'\t' | gum pager; ui_pause;; 'Restore database backup (guided)') backup_restore_interactive; ui_pause;; 'Apply retention policy') backup_retention_interactive; ui_pause;; Back) return;; esac
   done
 }
 backup_select_repository() {

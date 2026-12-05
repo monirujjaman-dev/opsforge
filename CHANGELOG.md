@@ -1,6 +1,25 @@
 # Changelog
 
+## [0.3.0] - 2026-12-06
+
+- Added reusable database backup profiles and non-interactive `opsforge backup run` command.
+- Added systemd user timer generation, protected per-profile EnvironmentFile templates, and timer enable/disable workflows.
+- Added a local JSONL backup catalog with Restic snapshot IDs and SHA-256 checksums.
+- Added profile-scoped automatic daily/weekly/monthly Restic retention after successful uploads.
+- Added SQL Server native `BACKUP DATABASE` support using `sqlcmd`, `COPY_ONLY`, `COMPRESSION`, and `CHECKSUM` (co-located/shared-filesystem constraint; restore remains pending).
+
+## [0.2.1] - 2026-12-06
+
+- Updated GitHub Actions to Node.js 24-compatible checkout v6 and release action v3.
+- Added standalone Dockerfile application registration, lifecycle, image builds and deployment with previous-container rollback.
+- Added optional Dockerfile deployment HTTP health checks and env-file support.
+
+
 ## [0.2.0] - 2026-12-05
+
+- Updated GitHub Actions to Node.js 24-compatible `actions/checkout@v6` and `softprops/action-gh-release@v3`.
+- Added Dockerfile-hosted application registration, lifecycle, image build and commit-tagged deployment with previous-container rollback.
+- Added optional Dockerfile deployment HTTP health checks and env-file support.
 
 - Added a public root-level installer for versioned GitHub Releases.
 - Installer verifies the release archive against the published SHA-256 checksum.

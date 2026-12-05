@@ -4,22 +4,26 @@
 
 OpsForge is an open-source, Bash-based interactive Linux server and application management CLI. It provides a single terminal interface for inspecting servers, managing Docker Compose and systemd applications, working with Git, operating database connections, and managing Restic-backed S3-compatible database backups.
 
-> **Project status: v0.2.0 early release.** OpsForge is an evolving operational tool; validate every workflow in a disposable environment before production use. Read [Feature support](docs/feature-support.md), [Security](docs/security.md), and [Backup & restore](docs/backup-and-restore.md) before using it on a production host.
+> **Project status: v0.3.0 early release.** OpsForge is an evolving operational tool; validate every workflow in a disposable environment before production use. Read [Feature support](docs/feature-support.md), [Security](docs/security.md), and [Backup & restore](docs/backup-and-restore.md) before using it on a production host.
 
 ## Features
 
 - Gum-based interactive terminal menus.
 - Server overview and basic operational inspection.
-- Application registration and lifecycle for Docker Compose and systemd.
+- Application registration and lifecycle for Docker Compose, standalone Dockerfile builds, and systemd.
 - Git clone, inspect and fast-forward pull.
-- Docker Compose deployment workflow with optional HTTP health-check gating and rollback; systemd restart workflow.
+- Docker Compose and Dockerfile deployment workflows with optional HTTP health-check gating and rollback; systemd restart workflow.
 - Database connection registration and connectivity checks.
-- PostgreSQL, MySQL/MariaDB and MongoDB logical backup paths using native tools.
+- Reusable backup profiles with non-interactive execution and systemd user timers.
+- Backup catalog with snapshot IDs and SHA-256 metadata; profile-scoped Restic retention.
+- PostgreSQL, MySQL/MariaDB and MongoDB logical backups plus SQL Server native `BACKUP DATABASE`.
 - Restic repository integration with S3-compatible endpoints, including explicit repository initialization.
 - Restore to a different database name for supported engines.
 - Docker and systemd log inspection.
 - Basic server monitoring.
 - Operation and audit logs.
+
+SQL Server restore is not yet supported. Scheduled jobs require systemd user services and a protected credential EnvironmentFile; see [Backup & restore](docs/backup-and-restore.md).
 
 ## Quick install (Ubuntu/Debian)
 
@@ -32,7 +36,7 @@ curl -fsSL https://raw.githubusercontent.com/monirujjaman-dev/opsforge/main/inst
 Pin a specific release:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/monirujjaman-dev/opsforge/main/install.sh | sudo env OPFORGE_VERSION=v0.2.0 bash
+curl -fsSL https://raw.githubusercontent.com/monirujjaman-dev/opsforge/main/install.sh | sudo env OPFORGE_VERSION=v0.3.0 bash
 ```
 
 The installer downloads the GitHub release archive, verifies its SHA-256 checksum, and installs the CLI under `/opt/opsforge` with a launcher in `/usr/local/bin`. It does not install dependencies, create credentials, or overwrite an existing installation. The command becomes usable only after the repository and release are public. Review the installer source before piping it to a root shell.

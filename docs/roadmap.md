@@ -13,19 +13,21 @@
 ## v0.2 — Operational hardening
 
 - Robust operation state machine and cancellation.
-- Health-check-driven rollback for both hosting types.
+- Health-check-driven rollback for Docker Compose and standalone Dockerfile deployments.
 - Application release directory strategy.
+- Dockerfile build/run lifecycle and versioned image deployment.
 - Profile schema validation and migration.
 - Safe non-interactive CLI commands.
 - Integration test environment with MinIO and supported databases.
 
-## v0.3 — Backup maturity
+## v0.3.0 — Backup maturity
 
-- Unattended backup profiles and systemd timers.
-- Backup catalog with source identifiers and metadata.
-- SQL Server native backup/restore adapter.
-- Restore selection by database and backup metadata.
-- Integrity verification and recovery drill reports.
+- Reusable backup profiles and non-interactive backup execution.
+- systemd user timers with protected per-profile environment files.
+- Local backup catalog with snapshot IDs, checksums and run metadata.
+- Profile-scoped daily/weekly/monthly Restic retention.
+- SQL Server native `BACKUP DATABASE` adapter with checksum/compression.
+- SQL Server restore selection, restore validation and recovery-drill reports (remaining work).
 
 ## v0.4 — Extensibility
 
