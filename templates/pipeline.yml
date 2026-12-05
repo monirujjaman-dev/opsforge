@@ -1,0 +1,9 @@
+version: 1
+name: production-deploy
+application: example-app
+source:
+  branch: main
+strategy: docker-compose
+health_check:
+  enabled: true
+  endpoint: http://127.0.0.1:8080/health

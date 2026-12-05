@@ -1,0 +1,9 @@
+version: 1
+name: primary-s3
+provider: s3
+endpoint: https://s3.amazonaws.com
+region: us-east-1
+bucket: opsforge-backups
+repository: production
+access_key_env: AWS_ACCESS_KEY_ID
+secret_key_env: AWS_SECRET_ACCESS_KEY

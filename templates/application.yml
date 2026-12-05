@@ -1,0 +1,17 @@
+version: 1
+id: example-app
+name: example-app
+type: dotnet
+hosting_type: docker-compose
+source:
+  repository: git@github.com:example/example-app.git
+  branch: main
+deployment:
+  directory: /opt/apps/example-app
+  compose_file: docker-compose.yml
+  service_name: example-app
+  port: 8080
+  domain: example.example.com
+health:
+  enabled: true
+  endpoint: http://127.0.0.1:8080/health

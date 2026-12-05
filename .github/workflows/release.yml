@@ -1,0 +1,25 @@
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Build source archive
+        run: |
+          VERSION="${GITHUB_REF_NAME}"
+          tar --exclude=.git --exclude='*.tar.gz' -czf "opsforge-${VERSION}.tar.gz" .
+          sha256sum "opsforge-${VERSION}.tar.gz" > SHA256SUMS
+      - name: Publish release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            opsforge-${{ github.ref_name }}.tar.gz
+            SHA256SUMS

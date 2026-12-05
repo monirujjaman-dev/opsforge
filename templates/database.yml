@@ -1,0 +1,8 @@
+version: 1
+name: production-db
+engine: postgresql
+host: 127.0.0.1
+port: 5432
+database: application
+username: backup_user
+password_env: PRODUCTION_DB_PASSWORD

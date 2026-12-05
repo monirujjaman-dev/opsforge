@@ -1,0 +1,81 @@
+# OpsForge
+
+**Your infrastructure. Your terminal. Your control.**
+
+OpsForge is an open-source, Bash-based interactive Linux server and application management CLI. It provides a single terminal interface for inspecting servers, managing Docker Compose and systemd applications, working with Git, operating database connections, and managing Restic-backed S3-compatible database backups.
+
+> **Project status: v0.2.0 early release.** OpsForge is an evolving operational tool; validate every workflow in a disposable environment before production use. Read [Feature support](docs/feature-support.md), [Security](docs/security.md), and [Backup & restore](docs/backup-and-restore.md) before using it on a production host.
+
+## Features
+
+- Gum-based interactive terminal menus.
+- Server overview and basic operational inspection.
+- Application registration and lifecycle for Docker Compose and systemd.
+- Git clone, inspect and fast-forward pull.
+- Docker Compose deployment workflow with optional HTTP health-check gating and rollback; systemd restart workflow.
+- Database connection registration and connectivity checks.
+- PostgreSQL, MySQL/MariaDB and MongoDB logical backup paths using native tools.
+- Restic repository integration with S3-compatible endpoints, including explicit repository initialization.
+- Restore to a different database name for supported engines.
+- Docker and systemd log inspection.
+- Basic server monitoring.
+- Operation and audit logs.
+
+## Quick install (Ubuntu/Debian)
+
+After publishing a GitHub Release, install the latest tagged release with:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/monirujjaman-dev/opsforge/main/install.sh | sudo bash
+```
+
+Pin a specific release:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/monirujjaman-dev/opsforge/main/install.sh | sudo env OPFORGE_VERSION=v0.2.0 bash
+```
+
+The installer downloads the GitHub release archive, verifies its SHA-256 checksum, and installs the CLI under `/opt/opsforge` with a launcher in `/usr/local/bin`. It does not install dependencies, create credentials, or overwrite an existing installation. The command becomes usable only after the repository and release are public. Review the installer source before piping it to a root shell.
+
+## Quick start
+
+1. Review [installation](docs/installation.md) and install prerequisites.
+2. Clone this repository.
+3. Run `./bootstrap/install.sh` as a normal user.
+4. Ensure `~/.local/bin` is in `PATH`.
+5. Run `opsforge`.
+
+For a source checkout without installing:
+
+```bash
+OPFORGE_ALLOW_MISSING_DEPS=1 ./opsforge.sh --check
+./opsforge.sh
+```
+
+Interactive mode requires Gum, jq, yq, Git and flock. Optional feature tools are checked when the feature is used.
+
+## Project structure
+
+See [Architecture](docs/architecture.md) and [Directory structure](docs/directory-structure.md).
+
+## Safety principles
+
+- OpsForge does not run the whole UI as root.
+- Secrets are referenced through environment variables; passwords must not be written into YAML.
+- Destructive operations require confirmation.
+- Restore-to-original-database is intentionally disabled in the initial release.
+- The uninstall script preserves configuration, application data and backups.
+- Review every deployment and backup profile before running it.
+
+## Development
+
+```bash
+shellcheck opsforge.sh core/*.sh ui/*.sh modules/*/*.sh bootstrap/*.sh scripts/*.sh
+bats tests/unit
+```
+
+See [Contributing](CONTRIBUTING.md) and [Roadmap](docs/roadmap.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE).

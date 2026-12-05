@@ -1,0 +1,11 @@
+version: 1
+name: nightly-production
+database: production-db
+storage: primary-s3
+schedule:
+  enabled: false
+  cron: "0 2 * * *"
+retention:
+  daily: 7
+  weekly: 4
+  monthly: 12

@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+db_dir="$OPFORGE_CONFIG_DIR/databases"
+database_menu() {
+  while true; do local c; c="$(ui_choose 'Database management' 'Register database connection' 'List registrations' 'Test connection' 'Backup database now' 'Back')" || return
+    case "$c" in 'Register database connection') database_register;; 'List registrations') find "$db_dir" -maxdepth 1 -name '*.yml' -print | while read -r f; do printf '%-20s %s\n' "$(yq -r '.name' "$f")" "$(yq -r '.engine' "$f")"; done; ui_pause;; 'Test connection') database_test;; 'Backup database now') backup_database_interactive;; Back) return;; esac
+  done
+}
+database_register() {
+  local name engine host port db user cred
+  name="$(ui_input 'Connection identifier' 'production-db')" || return; opsforge_require_safe_name "$name" || return
+  engine="$(ui_choose 'Database engine' postgresql mysql mariadb mssql mongodb)" || return
+  host="$(ui_input 'Host' '127.0.0.1')" || return
+  case "$engine" in postgresql) port=5432;; mysql|mariadb) port=3306;; mssql) port=1433;; mongodb) port=27017;; esac
+  port="$(ui_input 'Port' "$port")" || return; [[ "$port" =~ ^[0-9]+$ ]] || { ui_error 'Invalid port.'; return; }
+  db="$(ui_input 'Database name' '')" || return; user="$(ui_input 'Username' '')" || return
+  cred="$(ui_input 'Credential environment variable name (not the password)' "${name^^}_PASSWORD")" || return
+  [[ "$cred" =~ ^[A-Z_][A-Z0-9_]*$ ]] || { ui_error 'Credential reference must be an environment variable name.'; return; }
+  jq -n --arg name "$name" --arg engine "$engine" --arg host "$host" --arg port "$port" --arg db "$db" --arg user "$user" --arg cred "$cred" '{version:1,name:$name,engine:$engine,host:$host,port:($port|tonumber),database:$db,username:$user,password_env:$cred}' | yq -P - > "$db_dir/$name.yml"
+  chmod 600 "$db_dir/$name.yml"; ui_success "Registered $name. Set $cred in the environment before testing/backup."; opsforge_audit "database-register:$name" success
+}
+database_pick() { local files=() names=() f n; while IFS= read -r f; do files+=("$f"); names+=("$(basename "$f" .yml)"); done < <(find "$db_dir" -maxdepth 1 -name '*.yml' | sort); ((${#files[@]})) || return 1; n="$(ui_choose 'Select database' "${names[@]}")" || return 1; printf '%s' "$db_dir/$n.yml"; }
+database_test() {
+  local f engine host port db user envvar pass
+  f="$(database_pick)" || return; engine="$(yq -r '.engine' "$f")"; host="$(yq -r '.host' "$f")"; port="$(yq -r '.port' "$f")"; db="$(yq -r '.database' "$f")"; user="$(yq -r '.username' "$f")"; envvar="$(yq -r '.password_env' "$f")"; pass="${!envvar:-}"
+  case "$engine" in
+    postgresql) PGPASSWORD="$pass" pg_isready -h "$host" -p "$port" -d "$db" -U "$user";;
+    mysql|mariadb) MYSQL_PWD="$pass" mysqladmin --connect-timeout=5 -h "$host" -P "$port" -u "$user" ping;;
+    mssql) [[ -n "$pass" ]] || { ui_error "Set $envvar first."; return 1; }; SQLCMDPASSWORD="$pass" sqlcmd -S "$host,$port" -U "$user" -d "$db" -Q 'SELECT 1' -b;;
+    mongodb) ui_info 'mongosh will prompt for the database password; this avoids exposing it in the process argument list.'; mongosh --quiet --host "$host" --port "$port" --username "$user" --password --authenticationDatabase admin "$db" --eval 'db.runCommand({ping:1})';;
+  esac
+}
