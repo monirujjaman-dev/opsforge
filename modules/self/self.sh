@@ -111,6 +111,7 @@ opsforge_self_swap() {
   opsforge_self_priv "$parent" rm -rf -- "$previous" || opsforge_warn "Could not remove the previous version at $previous."
 }
 
+# shellcheck disable=SC2120 # called with no options from the console menu
 opsforge_self_update() {
   local target='' force=0 check_only=0 current tag work rc
   while (($#)); do
@@ -241,25 +242,34 @@ opsforge_self_uninstall() {
   printf '\033[32m[OK]\033[0m OpsForge was uninstalled.\n'
 }
 
+# Console screens. They follow ui/ui.sh: Esc or Back returns, each action runs
+# on its own screen through ui_action.
+self_menu_update() {
+  # shellcheck disable=SC2119
+  opsforge_self_update || return
+  ui_pause
+  # The program tree was replaced; restart the console on the new version.
+  ui_session_end
+  exec "$OPSFORGE_ROOT/opsforge.sh"
+}
+
+self_menu_uninstall() {
+  # shellcheck disable=SC2119
+  opsforge_self_uninstall || return
+  ui_pause
+  ui_session_end
+  exit 0
+}
+
 self_menu() {
   while true; do
-    local c rc
-    c="$(ui_choose 'OpsForge' 'Help' 'Check for updates' 'Update OpsForge' 'Uninstall OpsForge' 'Back')" || return 0
+    local c
+    c="$(ui_menu 'OpsForge' 'Help' 'Check for updates' 'Update OpsForge' 'Uninstall OpsForge')" || return 0
     case "$c" in
       Help) opsforge_help | gum pager || true;;
-      'Check for updates') opsforge_self_update --check || true; ui_pause;;
-      'Update OpsForge')
-        if opsforge_self_update; then
-          ui_pause
-          # The program tree was replaced; restart from the new version.
-          exec "$OPSFORGE_ROOT/opsforge.sh"
-        fi
-        ui_pause;;
-      'Uninstall OpsForge')
-        # shellcheck disable=SC2119
-        if opsforge_self_uninstall; then exit 0; else rc=$?; fi
-        opsforge_log INFO "uninstall ended with exit_code=$rc"; ui_pause;;
-      Back) return 0;;
+      'Check for updates') ui_action "$c" opsforge_self_update --check;;
+      'Update OpsForge') ui_action "$c" self_menu_update;;
+      'Uninstall OpsForge') ui_action "$c" self_menu_uninstall;;
     esac
   done
 }

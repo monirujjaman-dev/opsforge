@@ -74,7 +74,7 @@ opsforge_doctor() {
   # shellcheck source=/dev/null
   ( . /etc/os-release 2>/dev/null; printf 'OS: %s %s\n' "${NAME:-unknown}" "${VERSION_ID:-}" )
   printf 'Bash: %s\n' "${BASH_VERSION:-unknown}"
-  for bin in gum jq yq git curl flock docker restic pg_dump mysqldump mongodump sqlcmd systemctl systemd-analyze; do
+  for bin in gum jq yq git curl flock docker caddy restic pg_dump mysqldump mongodump sqlcmd systemctl systemd-analyze; do
     if command -v "$bin" >/dev/null 2>&1; then printf '  [OK] %s\n' "$bin"; else printf '  [--] %s (optional unless using related feature)\n' "$bin"; fi
   done
   printf 'Config: %s\nData: %s\nLogs: %s\n' "$OPFORGE_CONFIG_DIR" "$OPFORGE_DATA_DIR" "$OPFORGE_LOG_DIR"

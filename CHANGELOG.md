@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Added Caddy reverse proxy management (Applications > Domains & HTTPS (Caddy)): install Caddy as a background systemd service, serve a registered application on a domain with automatic HTTPS, stop serving it, list served apps, validate and reload, and view service or per-domain access logs. Each app gets its own snippet in `/etc/caddy/sites/`; every change is checked with `caddy validate` and rolled back if Caddy rejects it.
 - Added `opsforge update`: downloads a GitHub release, checks it against `SHA256SUMS` and the tag like the installer does, and replaces the installation in place (restoring the old version if the swap fails). `--check`, `--version TAG`, `--force`, `--yes`.
 - Added `opsforge uninstall`: removes the launcher and program directory, keeps configuration, data and logs unless `--purge` is given. Uses sudo only for root-owned paths.
 - Added `opsforge help [COMMAND]` and `opsforge COMMAND --help`.
