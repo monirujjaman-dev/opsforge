@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Added **Databases > Installed database servers**: finds PostgreSQL, MySQL, MariaDB, MongoDB and SQL Server running natively or in Docker, signs in automatically where possible, and manages active sessions (list, end), connection settings and max connections, public or local-only access (bind address plus UFW/firewalld rule, verified after restart and rolled back on failure), users (create, password, grant/revoke, delete) and databases (list with sizes, create, delete with typed confirmation). Passwords are never printed or passed as arguments. See docs/databases.md.
+
 ## [0.4.0] - 2026-12-06
 
 - Redesigned the interactive menus: every screen has a title bar, breadcrumb and key hints; Esc goes back one level everywhere (and exits at the main menu); Ctrl+C while following logs returns to the menu; the main menu shows a compact host status. Fixed `Register application` always failing.

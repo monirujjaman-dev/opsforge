@@ -14,6 +14,7 @@ OpsForge is an open-source, Bash-based interactive Linux server and application 
 - Git clone, inspect and fast-forward pull.
 - Docker Compose and Dockerfile deployment workflows with optional HTTP health-check gating and rollback; systemd restart workflow.
 - Database connection registration and connectivity checks.
+- Installed database servers (PostgreSQL, MySQL, MariaDB, MongoDB, SQL Server; native or Docker): sessions, connection settings, public/local access with the firewall, users, grants and databases. See [Databases](docs/databases.md).
 - Reusable backup profiles with non-interactive execution and systemd user timers.
 - Backup catalog with snapshot IDs and SHA-256 metadata; profile-scoped Restic retention.
 - PostgreSQL, MySQL/MariaDB and MongoDB logical backups plus SQL Server native `BACKUP DATABASE`.
