@@ -9,6 +9,7 @@ source "$OPSFORGE_ROOT/modules/storage/storage.sh"
 source "$OPSFORGE_ROOT/modules/logs/logs.sh"
 source "$OPSFORGE_ROOT/modules/monitoring/monitoring.sh"
 source "$OPSFORGE_ROOT/modules/scheduler/scheduler.sh"
+source "$OPSFORGE_ROOT/modules/security/security.sh"
 
 # Compact host status shown above the main menu. Every probe is optional and
 # time-limited so a slow Docker daemon cannot stall the console.
@@ -38,7 +39,7 @@ main_menu() {
     intro="$(main_status_panel)"
     choice="$(UI_MENU_INTRO="$intro" UI_MENU_PROMPT='What would you like to manage?' ui_menu 'Home' \
       'Applications' 'Databases' 'Backup & restore' 'Storage providers' 'CI/CD deployments' \
-      'Git repositories' 'Scheduler' 'Logs' 'Monitoring' 'Server management' 'System check')" || break
+      'Git repositories' 'Scheduler' 'Logs' 'Monitoring' 'Server management' 'Security' 'System check')" || break
     case "$choice" in
       Applications) ui_open 'Applications' applications_menu;;
       Databases) ui_open 'Databases' database_menu;;
@@ -50,6 +51,7 @@ main_menu() {
       Logs) ui_open 'Logs' logs_menu;;
       Monitoring) ui_open 'Monitoring' monitoring_menu;;
       'Server management') ui_open 'Server management' server_menu;;
+      Security) ui_open 'Security' security_menu;;
       'System check') ui_action 'System check' opsforge_doctor;;
     esac || true
   done

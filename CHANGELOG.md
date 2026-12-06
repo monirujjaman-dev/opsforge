@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Added a Security menu: firewall (UFW or firewalld), Fail2Ban (install, status, banned IPs, unban, SSH jail settings), SSH port change and root login control, with lockout safeguards. See docs/security.md.
+
 ## [0.3.3] - 2026-12-06
 
 - Fixed `open ~/.config/opsforge/...: permission denied` when yq is the snap package (Ubuntu's `snap install yq`). Snap confinement blocks yq from opening files in hidden directories, so OpsForge now always feeds YAML to yq on stdin and no longer uses `yq -i`.
