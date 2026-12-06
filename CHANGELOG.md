@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Added Caddy reverse proxy management (Applications > Domains & HTTPS (Caddy)): install Caddy as a background systemd service, serve a registered application on a domain with automatic HTTPS, stop serving it, list served apps, validate and reload, and view service or per-domain access logs. Each app gets its own snippet in `/etc/caddy/sites/`; every change is checked with `caddy validate` and rolled back if Caddy rejects it.
+
 ## [0.3.3] - 2026-12-06
 
 - Fixed `open ~/.config/opsforge/...: permission denied` when yq is the snap package (Ubuntu's `snap install yq`). Snap confinement blocks yq from opening files in hidden directories, so OpsForge now always feeds YAML to yq on stdin and no longer uses `yq -i`.
