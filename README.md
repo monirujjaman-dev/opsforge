@@ -4,7 +4,7 @@
 
 OpsForge is an open-source, Bash-based interactive Linux server and application management CLI. It provides a single terminal interface for inspecting servers, managing Docker Compose and systemd applications, working with Git, operating database connections, and managing Restic-backed S3-compatible database backups.
 
-> **Project status: v0.4.0 early release.** OpsForge is an evolving operational tool; validate every workflow in a disposable environment before production use. Read [Feature support](docs/feature-support.md), [Security](docs/security.md), and [Backup & restore](docs/backup-and-restore.md) before using it on a production host.
+> **Project status: v0.5.0 early release.** OpsForge is an evolving operational tool; validate every workflow in a disposable environment before production use. Read [Feature support](docs/feature-support.md), [Security](docs/security.md), and [Backup & restore](docs/backup-and-restore.md) before using it on a production host.
 
 ## Features
 
@@ -38,7 +38,7 @@ curl -fsSL https://raw.githubusercontent.com/monirujjaman-dev/opsforge/main/inst
 Pin a specific release:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/monirujjaman-dev/opsforge/main/install.sh | sudo env OPFORGE_VERSION=v0.4.0 bash
+curl -fsSL https://raw.githubusercontent.com/monirujjaman-dev/opsforge/main/install.sh | sudo env OPFORGE_VERSION=v0.5.0 bash
 ```
 
 Skip Docker or Caddy, or install only the tools for an existing install:
