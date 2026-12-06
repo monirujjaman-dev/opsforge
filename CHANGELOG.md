@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-06
+
+- Redesigned the interactive menus: every screen has a title bar, breadcrumb and key hints; Esc goes back one level everywhere (and exits at the main menu); Ctrl+C while following logs returns to the menu; the main menu shows a compact host status. Fixed `Register application` always failing.
 - Added runtime management for .NET and Node.js (menu **Runtimes**, `opsforge runtime ...`): install several versions side by side, set the default Node.js, remove unused versions, pin a .NET SDK with global.json, and pick a runtime per systemd app through a drop-in unit. See docs/runtimes.md.
 - Added a Docker menu: engine status, install (Docker's get.docker.com script, optional docker group), start/stop/restart/start on boot, disk usage and cleanup (prune) with a confirmation per action; container list, logs (tail or follow), start/stop/restart, open shell, inspect, resource usage and remove; image list. Docker runs through sudo when the user is not in the docker group.
 - Added Caddy reverse proxy management (Applications > Domains & HTTPS (Caddy)): install Caddy as a background systemd service, serve a registered application on a domain with automatic HTTPS, stop serving it, list served apps, validate and reload, and view service or per-domain access logs. Each app gets its own snippet in `/etc/caddy/sites/`; every change is checked with `caddy validate` and rolled back if Caddy rejects it.

@@ -11,13 +11,13 @@ curl -fsSL https://raw.githubusercontent.com/monirujjaman-dev/opsforge/main/inst
 Pin a release rather than following latest:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/monirujjaman-dev/opsforge/main/install.sh | sudo env OPFORGE_VERSION=v0.3.2 bash
+curl -fsSL https://raw.githubusercontent.com/monirujjaman-dev/opsforge/main/install.sh | sudo env OPFORGE_VERSION=v0.4.0 bash
 ```
 
 Override the repository if you publish under a different owner/name:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/monirujjaman-dev/opsforge/main/install.sh | sudo env OPFORGE_REPOSITORY=OWNER/REPO OPFORGE_VERSION=v0.3.2 bash
+curl -fsSL https://raw.githubusercontent.com/monirujjaman-dev/opsforge/main/install.sh | sudo env OPFORGE_REPOSITORY=OWNER/REPO OPFORGE_VERSION=v0.4.0 bash
 ```
 
 ### Tools installed with OpsForge
