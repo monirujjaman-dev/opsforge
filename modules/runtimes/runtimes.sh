@@ -25,6 +25,10 @@ runtime_valid_dotnet_version() { [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.
 runtime_valid_dotnet_channel() { [[ "$1" =~ ^([0-9]+\.[0-9]+|LTS|STS)$ ]]; }
 runtime_dotnet_frameworks=(Microsoft.NETCore.App Microsoft.AspNetCore.App)
 
+# Installs write under /opt, /usr/local/bin and /etc, so they run through
+# sudo unless OPFORGE_RUNTIME_SUDO=0 (for roots the current user owns).
+runtime_sudo() { if [[ "${OPFORGE_RUNTIME_SUDO:-1}" == 0 ]]; then "$@"; else opsforge_sudo "$@"; fi; }
+
 runtime_fail() { opsforge_error "$*"; return 1; }
 
 # Node.js architecture name for this machine, as used in nodejs.org file names.
@@ -105,14 +109,14 @@ runtime_node_install() {
   if ! (cd "$tmp" && grep -E "^[0-9a-f]{64}  $name\.tar\.xz$" SHASUMS256.txt | sha256sum -c --status -); then
     rm -rf -- "$tmp"; runtime_fail "Checksum verification failed for $name.tar.xz."; return
   fi
-  opsforge_sudo mkdir -p "$root" || { rm -rf -- "$tmp"; return 1; }
+  runtime_sudo mkdir -p "$root" || { rm -rf -- "$tmp"; return 1; }
   # Extract next to the final path, then rename, so a failed extract never
   # leaves a half-installed version behind.
-  opsforge_sudo rm -rf -- "$root/.v$version.partial"
-  if ! opsforge_sudo mkdir -p "$root/.v$version.partial" ||
-     ! opsforge_sudo tar -xJf "$tmp/$name.tar.xz" -C "$root/.v$version.partial" --strip-components=1 --no-same-owner ||
-     ! opsforge_sudo mv -T -- "$root/.v$version.partial" "$root/v$version"; then
-    opsforge_sudo rm -rf -- "$root/.v$version.partial"; rm -rf -- "$tmp"
+  runtime_sudo rm -rf -- "$root/.v$version.partial"
+  if ! runtime_sudo mkdir -p "$root/.v$version.partial" ||
+     ! runtime_sudo tar -xJf "$tmp/$name.tar.xz" -C "$root/.v$version.partial" --strip-components=1 --no-same-owner ||
+     ! runtime_sudo mv -T -- "$root/.v$version.partial" "$root/v$version"; then
+    runtime_sudo rm -rf -- "$root/.v$version.partial"; rm -rf -- "$tmp"
     runtime_fail "Could not install Node.js $version into $root."; return
   fi
   rm -rf -- "$tmp"
@@ -127,12 +131,12 @@ runtime_node_set_default() {
   runtime_valid_node_version "$version" || { runtime_fail "Invalid Node.js version: $1"; return; }
   runtime_node_installed "$version" || { runtime_fail "Node.js $version is not installed."; return; }
   root="$(runtime_node_root)"; bin="$(runtime_bin_dir)"
-  opsforge_sudo ln -sfn "v$version" "$root/.current.new" &&
-    opsforge_sudo mv -Tf -- "$root/.current.new" "$root/current" || return
-  opsforge_sudo mkdir -p "$bin" || return
+  runtime_sudo ln -sfn "v$version" "$root/.current.new" &&
+    runtime_sudo mv -Tf -- "$root/.current.new" "$root/current" || return
+  runtime_sudo mkdir -p "$bin" || return
   for tool in node npm npx corepack; do
     if [[ -e "$root/current/bin/$tool" || -L "$root/current/bin/$tool" ]]; then
-      opsforge_sudo ln -sfn "$root/current/bin/$tool" "$bin/$tool" || return
+      runtime_sudo ln -sfn "$root/current/bin/$tool" "$bin/$tool" || return
     fi
   done
   opsforge_audit "runtime-default:node:$version" success
@@ -158,7 +162,7 @@ runtime_node_remove() {
   [[ "$version" != "$(runtime_node_default)" ]] || { runtime_fail "Node.js $version is the default. Set another default first."; return; }
   users="$(runtime_apps_using node "$version")"
   [[ -z "$users" ]] || { runtime_fail "Node.js $version is used by: ${users//$'\n'/, }. Assign those apps another version first."; return; }
-  opsforge_sudo rm -rf -- "$(runtime_node_root)/v$version" || return
+  runtime_sudo rm -rf -- "$(runtime_node_root)/v$version" || return
   opsforge_audit "runtime-remove:node:$version" success
   opsforge_success "Removed Node.js $version."
 }
@@ -207,8 +211,8 @@ runtime_dotnet_install() {
   tmp="$(mktemp -d)"
   opsforge_info "Downloading the .NET install script..."
   curl -fsSL --retry 3 -o "$tmp/dotnet-install.sh" "$(runtime_dotnet_install_url)" || { rm -rf -- "$tmp"; runtime_fail 'Could not download dotnet-install.sh.'; return; }
-  opsforge_sudo mkdir -p "$root" || { rm -rf -- "$tmp"; return 1; }
-  if ! opsforge_run "runtime-install:dotnet:$kind:$channel" opsforge_sudo bash "$tmp/dotnet-install.sh" --install-dir "$root" --no-path "${args[@]}"; then
+  runtime_sudo mkdir -p "$root" || { rm -rf -- "$tmp"; return 1; }
+  if ! opsforge_run "runtime-install:dotnet:$kind:$channel" runtime_sudo bash "$tmp/dotnet-install.sh" --install-dir "$root" --no-path "${args[@]}"; then
     rm -rf -- "$tmp"; runtime_fail "Installing .NET $kind $channel failed."; return
   fi
   rm -rf -- "$tmp"
@@ -223,13 +227,13 @@ runtime_dotnet_link() {
   [[ -x "$root/dotnet" ]] || return 0
   current="$(readlink -- "$bin/dotnet" 2>/dev/null || true)"
   if [[ ( ! -e "$bin/dotnet" && ! -L "$bin/dotnet" ) || "$current" == "$root/dotnet" ]]; then
-    opsforge_sudo mkdir -p "$bin" && opsforge_sudo ln -sfn "$root/dotnet" "$bin/dotnet" || return
+    runtime_sudo mkdir -p "$bin" && runtime_sudo ln -sfn "$root/dotnet" "$bin/dotnet" || return
   else
     opsforge_warn "$bin/dotnet already points elsewhere; left it unchanged."
   fi
   # App hosts (./MyApp) read /etc/dotnet/install_location to find .NET.
   if [[ ! -f "$etc/install_location" ]]; then
-    opsforge_sudo mkdir -p "$etc" && printf '%s\n' "$root" | opsforge_sudo tee "$etc/install_location" >/dev/null || return
+    runtime_sudo mkdir -p "$etc" && printf '%s\n' "$root" | runtime_sudo tee "$etc/install_location" >/dev/null || return
   elif [[ "$(head -n1 "$etc/install_location")" != "$root" ]]; then
     opsforge_warn "$etc/install_location points to $(head -n1 "$etc/install_location"), not $root."
   fi
@@ -268,7 +272,7 @@ runtime_dotnet_remove() {
       runtime_fail ".NET $channel is used by: ${users//$'\n'/, }. Assign those apps another version first."; return
     fi
   fi
-  opsforge_sudo rm -rf -- "$path" || return
+  runtime_sudo rm -rf -- "$path" || return
   opsforge_audit "runtime-remove:dotnet:$kind:$version" success
   opsforge_success "Removed .NET $kind $version."
 }
@@ -331,9 +335,9 @@ runtime_app_assign() {
     *) runtime_fail "Unknown runtime: $runtime (use node or dotnet)"; return;;
   esac
   dropin="$(runtime_dropin_file "$service")"
-  opsforge_sudo mkdir -p "$(dirname -- "$dropin")" || return
-  runtime_dropin_content "$runtime" "$version" | opsforge_sudo tee "$dropin" >/dev/null || return
-  opsforge_sudo chmod 644 "$dropin" || return
+  runtime_sudo mkdir -p "$(dirname -- "$dropin")" || return
+  runtime_dropin_content "$runtime" "$version" | runtime_sudo tee "$dropin" >/dev/null || return
+  runtime_sudo chmod 644 "$dropin" || return
   opsforge_yaml_update ".runtime = {\"name\": \"$runtime\", \"version\": \"$version\"}" "$f" || return
   runtime_systemd_reload
   opsforge_audit "runtime-assign:$name:$runtime:$version" success
@@ -347,8 +351,8 @@ runtime_app_unassign() {
   opsforge_require_safe_name "$service" || return
   dropin="$(runtime_dropin_file "$service")"
   if [[ -f "$dropin" ]]; then
-    opsforge_sudo rm -f -- "$dropin" || return
-    opsforge_sudo rmdir -- "$(dirname -- "$dropin")" 2>/dev/null || true
+    runtime_sudo rm -f -- "$dropin" || return
+    runtime_sudo rmdir -- "$(dirname -- "$dropin")" 2>/dev/null || true
   fi
   opsforge_yaml_update 'del(.runtime)' "$f" || return
   runtime_systemd_reload
@@ -359,7 +363,7 @@ runtime_app_unassign() {
 runtime_systemd_reload() {
   [[ "${OPFORGE_SYSTEMD_RELOAD:-1}" == 1 ]] || return 0
   command -v systemctl >/dev/null 2>&1 || return 0
-  opsforge_sudo systemctl daemon-reload || opsforge_warn 'systemctl daemon-reload failed; run it before restarting the app.'
+  runtime_sudo systemctl daemon-reload || opsforge_warn 'systemctl daemon-reload failed; run it before restarting the app.'
 }
 
 runtime_app_file() {

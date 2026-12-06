@@ -7,7 +7,7 @@ setup() {
   TEST_TMP="$(mktemp -d)"
   export OPSFORGE_ROOT="$ROOT" OPFORGE_CONFIG_DIR="$TEST_TMP/config" OPFORGE_DATA_DIR="$TEST_TMP/data" OPFORGE_LOG_DIR="$TEST_TMP/log"
   export OPFORGE_NODE_ROOT="$TEST_TMP/node" OPFORGE_DOTNET_ROOT="$TEST_TMP/dotnet" OPFORGE_RUNTIME_BIN_DIR="$TEST_TMP/usr-local-bin"
-  export OPFORGE_SYSTEMD_DIR="$TEST_TMP/systemd" OPFORGE_DOTNET_ETC="$TEST_TMP/etc-dotnet" OPFORGE_SYSTEMD_RELOAD=0
+  export OPFORGE_SYSTEMD_DIR="$TEST_TMP/systemd" OPFORGE_DOTNET_ETC="$TEST_TMP/etc-dotnet" OPFORGE_SYSTEMD_RELOAD=0 OPFORGE_RUNTIME_SUDO=0
   export OPFORGE_NODE_MIRROR="https://stub.invalid/dist" OPFORGE_DOTNET_INSTALL_URL="https://stub.invalid/dotnet-install.sh"
   export OPFORGE_NODE_ARCH=x86_64 OPFORGE_NODE_INDEX_FILE="$TEST_TMP/index.json"
   export STUB_WEB="$TEST_TMP/web" DOTNET_INSTALL_LOG="$TEST_TMP/dotnet-install.log"
@@ -40,8 +40,6 @@ JSON
   source "$ROOT/core/config.sh"
   source "$ROOT/core/executor.sh"
   source "$ROOT/modules/runtimes/runtimes.sh"
-  # Tests never escalate; every root is a temp directory.
-  opsforge_sudo() { "$@"; }
   runtime_systemd_version() { printf '%s' "${STUB_SYSTEMD_VERSION:-255}"; }
 }
 

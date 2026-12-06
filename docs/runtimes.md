@@ -62,4 +62,5 @@ use `ExecStart=/usr/bin/env node server.js`. An absolute path such as
 `/usr/bin/node` in the unit is not changed. Restart the app to apply.
 
 Paths can be changed with `OPFORGE_NODE_ROOT`, `OPFORGE_DOTNET_ROOT`,
-`OPFORGE_RUNTIME_BIN_DIR` and `OPFORGE_SYSTEMD_DIR`.
+`OPFORGE_RUNTIME_BIN_DIR` and `OPFORGE_SYSTEMD_DIR`. Set `OPFORGE_RUNTIME_SUDO=0`
+when those paths belong to your user and no `sudo` is needed.
