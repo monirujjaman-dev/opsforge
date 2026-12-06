@@ -4,7 +4,7 @@
 
 OpsForge is an open-source, Bash-based interactive Linux server and application management CLI. It provides a single terminal interface for inspecting servers, managing Docker Compose and systemd applications, working with Git, operating database connections, and managing Restic-backed S3-compatible database backups.
 
-> **Project status: v0.3.0 early release.** OpsForge is an evolving operational tool; validate every workflow in a disposable environment before production use. Read [Feature support](docs/feature-support.md), [Security](docs/security.md), and [Backup & restore](docs/backup-and-restore.md) before using it on a production host.
+> **Project status: v0.3.2 early release.** OpsForge is an evolving operational tool; validate every workflow in a disposable environment before production use. Read [Feature support](docs/feature-support.md), [Security](docs/security.md), and [Backup & restore](docs/backup-and-restore.md) before using it on a production host.
 
 ## Features
 
@@ -36,7 +36,7 @@ curl -fsSL https://raw.githubusercontent.com/monirujjaman-dev/opsforge/main/inst
 Pin a specific release:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/monirujjaman-dev/opsforge/main/install.sh | sudo env OPFORGE_VERSION=v0.3.0 bash
+curl -fsSL https://raw.githubusercontent.com/monirujjaman-dev/opsforge/main/install.sh | sudo env OPFORGE_VERSION=v0.3.2 bash
 ```
 
 The installer downloads the GitHub release archive, verifies its SHA-256 checksum, and installs the CLI under `/opt/opsforge` with a launcher in `/usr/local/bin`. It does not install dependencies, create credentials, or overwrite an existing installation. The command becomes usable only after the repository and release are public. Review the installer source before piping it to a root shell.

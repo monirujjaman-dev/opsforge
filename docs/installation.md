@@ -11,13 +11,13 @@ curl -fsSL https://raw.githubusercontent.com/monirujjaman-dev/opsforge/main/inst
 Pin a release rather than following latest:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/monirujjaman-dev/opsforge/main/install.sh | sudo env OPFORGE_VERSION=v0.3.0 bash
+curl -fsSL https://raw.githubusercontent.com/monirujjaman-dev/opsforge/main/install.sh | sudo env OPFORGE_VERSION=v0.3.2 bash
 ```
 
 Override the repository if you publish under a different owner/name:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/monirujjaman-dev/opsforge/main/install.sh | sudo env OPFORGE_REPOSITORY=OWNER/REPO OPFORGE_VERSION=v0.3.0 bash
+curl -fsSL https://raw.githubusercontent.com/monirujjaman-dev/opsforge/main/install.sh | sudo env OPFORGE_REPOSITORY=OWNER/REPO OPFORGE_VERSION=v0.3.2 bash
 ```
 
 The installer requires `curl`, `tar`, `sha256sum`, `grep`, `install`, and Python 3. It downloads the release archive and `SHA256SUMS` over HTTPS, verifies the archive, then installs to `/opt/opsforge` and creates `/usr/local/bin/opsforge`. It refuses to overwrite an existing installation. The checksum protects against transfer corruption and mismatched assets; it is not a cryptographic publisher signature. Review the script and release before running it as root.
