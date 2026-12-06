@@ -34,7 +34,7 @@ STUB
   cat > "$TEST_TMP/bin/yq" <<'STUB'
 #!/usr/bin/env bash
 key="${2#.}"; key="${key%% *}"
-value="$(sed -n "s/^${key}: *//p" "$3" | head -1)"
+value="$(sed -n "s/^${key}: *//p" "${3:-/dev/stdin}" | head -1)"
 printf '%s\n' "$value"
 STUB
   chmod +x "$TEST_TMP/bin/"*

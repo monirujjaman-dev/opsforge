@@ -6,7 +6,7 @@ applications_list() {
   local found=0 f
   while IFS= read -r f; do
     found=1
-    printf '%-24s %-14s %-12s\n' "$(yq -r '.name' "$f")" "$(yq -r '.hosting_type' "$f")" "$(yq -r '.type' "$f")"
+    printf '%-24s %-14s %-12s\n' "$(yq -r '.name' < "$f")" "$(yq -r '.hosting_type' < "$f")" "$(yq -r '.type' < "$f")"
   done < <(find "$apps_dir" -maxdepth 1 -type f -name '*.yml' | sort)
   (( found )) || ui_info 'No applications registered yet. Choose "Register application" to add one.'
 }
@@ -47,11 +47,11 @@ applications_select_file() {
 
 applications_dockerfile_start() {
   local f="$1" name="$2" dir="$3" dockerfile image container port env_file
-  dockerfile="$(yq -r '.deployment.dockerfile // "Dockerfile"' "$f")"
-  image="$(yq -r '.deployment.image // ("opsforge/" + .name)' "$f")"
-  container="$(yq -r '.deployment.container_name // .name' "$f")"
-  port="$(yq -r '.deployment.port // ""' "$f")"
-  env_file="$(yq -r '.deployment.env_file // ""' "$f")"
+  dockerfile="$(yq -r '.deployment.dockerfile // "Dockerfile"' < "$f")"
+  image="$(yq -r '.deployment.image // ("opsforge/" + .name)' < "$f")"
+  container="$(yq -r '.deployment.container_name // .name' < "$f")"
+  port="$(yq -r '.deployment.port // ""' < "$f")"
+  env_file="$(yq -r '.deployment.env_file // ""' < "$f")"
   [[ -f "$dir/$dockerfile" ]] || { ui_error "Dockerfile not found: $dir/$dockerfile"; return 1; }
   [[ -z "$env_file" || -f "$dir/$env_file" ]] || { ui_error "Environment file not found: $dir/$env_file"; return 1; }
   command -v docker >/dev/null 2>&1 || { ui_error 'Docker is required.'; return 127; }
@@ -70,10 +70,10 @@ applications_dockerfile_start() {
 applications_lifecycle() {
   local f name hosting dir compose service action container
   f="$(applications_select_file)" || return
-  name="$(yq -r '.name' "$f")"; hosting="$(yq -r '.hosting_type' "$f")"; dir="$(yq -r '.deployment.directory' "$f")"
-  compose="$(yq -r '.deployment.compose_file // "docker-compose.yml"' "$f")"
-  service="$(yq -r '.deployment.service_name // .name' "$f")"
-  container="$(yq -r '.deployment.container_name // .name' "$f")"
+  name="$(yq -r '.name' < "$f")"; hosting="$(yq -r '.hosting_type' < "$f")"; dir="$(yq -r '.deployment.directory' < "$f")"
+  compose="$(yq -r '.deployment.compose_file // "docker-compose.yml"' < "$f")"
+  service="$(yq -r '.deployment.service_name // .name' < "$f")"
+  container="$(yq -r '.deployment.container_name // .name' < "$f")"
   action="$(ui_choose "What should happen to $name?" start stop restart status logs)" || return
   case "$hosting:$action" in
     docker-compose:start) (cd "$dir" && opsforge_run "app-start:$name" docker compose -f "$compose" up -d);;

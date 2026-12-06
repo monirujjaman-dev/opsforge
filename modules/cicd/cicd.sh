@@ -29,8 +29,8 @@ cicd_wait_for_health() {
 cicd_record() { local app="$1" commit="$2" status="$3"; local id; id="$(opsforge_id)"; mkdir -p "$OPFORGE_DATA_DIR/deployments"; jq -n --arg id "$id" --arg application "$app" --arg commit "$commit" --arg status "$status" --arg started "$(opsforge_timestamp)" '{id:$id,application:$application,commit:$commit,status:$status,started_at:$started}' > "$OPFORGE_DATA_DIR/deployments/$id.json"; }
 cicd_deploy_compose() {
   local f app dir compose branch old new health_enabled health_endpoint
-  f="$(cicd_pick_app)" || return; app="$(yq -r '.name' "$f")"; [[ "$(yq -r '.hosting_type' "$f")" == docker-compose ]] || { ui_error 'Selected application is not Docker Compose hosted.'; return; }
-  dir="$(yq -r '.deployment.directory' "$f")"; compose="$(yq -r '.deployment.compose_file' "$f")"; branch="$(yq -r '.source.branch' "$f")"; health_enabled="$(yq -r '.health.enabled // false' "$f")"; health_endpoint="$(yq -r '.health.endpoint // ""' "$f")"
+  f="$(cicd_pick_app)" || return; app="$(yq -r '.name' < "$f")"; [[ "$(yq -r '.hosting_type' < "$f")" == docker-compose ]] || { ui_error 'Selected application is not Docker Compose hosted.'; return; }
+  dir="$(yq -r '.deployment.directory' < "$f")"; compose="$(yq -r '.deployment.compose_file' < "$f")"; branch="$(yq -r '.source.branch' < "$f")"; health_enabled="$(yq -r '.health.enabled // false' < "$f")"; health_endpoint="$(yq -r '.health.endpoint // ""' < "$f")"
   [[ -d "$dir/.git" ]] || { ui_error 'Application directory is not a Git checkout.'; return; }
   [[ -f "$dir/$compose" ]] || { ui_error 'Compose file not found.'; return; }
   git -C "$dir" status --porcelain | grep -q . && { ui_error 'Working tree is not clean.'; return; }
@@ -47,8 +47,8 @@ cicd_deploy_compose() {
 }
 cicd_deploy_systemd() {
   local f app dir service branch old
-  f="$(cicd_pick_app)" || return; app="$(yq -r '.name' "$f")"; [[ "$(yq -r '.hosting_type' "$f")" == systemd ]] || { ui_error 'Selected application is not systemd hosted.'; return; }
-  dir="$(yq -r '.deployment.directory' "$f")"; service="$(yq -r '.deployment.service_name' "$f")"; branch="$(yq -r '.source.branch' "$f")"
+  f="$(cicd_pick_app)" || return; app="$(yq -r '.name' < "$f")"; [[ "$(yq -r '.hosting_type' < "$f")" == systemd ]] || { ui_error 'Selected application is not systemd hosted.'; return; }
+  dir="$(yq -r '.deployment.directory' < "$f")"; service="$(yq -r '.deployment.service_name' < "$f")"; branch="$(yq -r '.source.branch' < "$f")"
   [[ -d "$dir/.git" ]] || { ui_error 'Application directory is not a Git checkout.'; return; }
   git -C "$dir" status --porcelain | grep -q . && { ui_error 'Working tree is not clean.'; return; }
   old="$(git -C "$dir" rev-parse HEAD)"; ui_info 'This action pulls the configured repository and restarts the existing systemd service. Build/publish commands must be configured in the service unit.'; ui_confirm "Deploy $app and restart $service?" || return "$UI_BACK"
@@ -66,17 +66,17 @@ cicd_deploy_dockerfile() {
   local f app dir branch old new dockerfile image container port env_file
   local backup old_running health_enabled health_endpoint switched=0 started
   f="$(cicd_pick_app)" || return
-  app="$(yq -r '.name' "$f")"
-  [[ "$(yq -r '.hosting_type' "$f")" == dockerfile ]] || { ui_error 'Selected application is not Dockerfile hosted.'; return 1; }
-  dir="$(yq -r '.deployment.directory' "$f")"
-  branch="$(yq -r '.source.branch // "main"' "$f")"
-  dockerfile="$(yq -r '.deployment.dockerfile // "Dockerfile"' "$f")"
-  image="$(yq -r '.deployment.image // ("opsforge/" + .name)' "$f")"
-  container="$(yq -r '.deployment.container_name // .name' "$f")"
-  port="$(yq -r '.deployment.port // ""' "$f")"
-  env_file="$(yq -r '.deployment.env_file // ""' "$f")"
-  health_enabled="$(yq -r '.health.enabled // false' "$f")"
-  health_endpoint="$(yq -r '.health.endpoint // ""' "$f")"
+  app="$(yq -r '.name' < "$f")"
+  [[ "$(yq -r '.hosting_type' < "$f")" == dockerfile ]] || { ui_error 'Selected application is not Dockerfile hosted.'; return 1; }
+  dir="$(yq -r '.deployment.directory' < "$f")"
+  branch="$(yq -r '.source.branch // "main"' < "$f")"
+  dockerfile="$(yq -r '.deployment.dockerfile // "Dockerfile"' < "$f")"
+  image="$(yq -r '.deployment.image // ("opsforge/" + .name)' < "$f")"
+  container="$(yq -r '.deployment.container_name // .name' < "$f")"
+  port="$(yq -r '.deployment.port // ""' < "$f")"
+  env_file="$(yq -r '.deployment.env_file // ""' < "$f")"
+  health_enabled="$(yq -r '.health.enabled // false' < "$f")"
+  health_endpoint="$(yq -r '.health.endpoint // ""' < "$f")"
 
   [[ -d "$dir/.git" ]] || { ui_error 'Application directory is not a Git checkout.'; return 1; }
   [[ -f "$dir/$dockerfile" ]] || { ui_error "Dockerfile not found: $dir/$dockerfile"; return 1; }

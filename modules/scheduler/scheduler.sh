@@ -7,7 +7,7 @@ scheduler_install_backup_timer() {
   local profile pf schedule env_file service_file timer_file command_path escaped_config escaped_data escaped_log
   profile="$(backup_profile_pick)" || return
   pf="$OPFORGE_CONFIG_DIR/backups/$profile.yml"
-  schedule="$(yq -r '.schedule.on_calendar // ""' "$pf")"
+  schedule="$(yq -r '.schedule.on_calendar // ""' < "$pf")"
   [[ -n "$schedule" ]] || { ui_error 'Backup profile has no systemd OnCalendar schedule.'; return 2; }
   if ! { command -v systemd-analyze >/dev/null 2>&1 && systemd-analyze calendar "$schedule" >/dev/null 2>&1; }; then ui_error 'The profile schedule is not a valid systemd OnCalendar expression.'; return 2; fi
   command -v systemctl >/dev/null 2>&1 || { ui_error 'systemctl is required.'; return 127; }
@@ -69,7 +69,7 @@ UNIT
   chmod 600 "$service_file" "$timer_file"
   systemctl --user daemon-reload || return 1
   systemctl --user enable --now "opsforge-backup-$profile.timer" || return 1
-  yq -i '.schedule.enabled = true' "$pf"
+  opsforge_yaml_update '.schedule.enabled = true' "$pf"
   opsforge_audit "backup-timer-install:$profile" success
   ui_success "Enabled opsforge-backup-$profile.timer"
   ui_info 'For execution after logout/reboot without an active login session, enable systemd lingering for your user.'
@@ -79,7 +79,7 @@ scheduler_disable_backup_timer() {
   local profile
   profile="$(backup_profile_pick)" || return
   systemctl --user disable --now "opsforge-backup-$profile.timer" || return 1
-  yq -i '.schedule.enabled = false' "$OPFORGE_CONFIG_DIR/backups/$profile.yml"
+  opsforge_yaml_update '.schedule.enabled = false' "$OPFORGE_CONFIG_DIR/backups/$profile.yml"
   opsforge_audit "backup-timer-disable:$profile" success
   ui_success "Disabled timer for $profile"
 }

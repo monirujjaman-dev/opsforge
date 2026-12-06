@@ -32,7 +32,7 @@ database_register() {
 database_pick() { local files=() names=() f n; while IFS= read -r f; do files+=("$f"); names+=("$(basename "$f" .yml)"); done < <(find "$db_dir" -maxdepth 1 -name '*.yml' | sort); ((${#files[@]})) || { ui_error 'No databases registered.'; return 1; }; n="$(ui_choose 'Select database' "${names[@]}")" || return; printf '%s' "$db_dir/$n.yml"; }
 database_test() {
   local f engine host port db user envvar pass
-  f="$(database_pick)" || return; engine="$(yq -r '.engine' "$f")"; host="$(yq -r '.host' "$f")"; port="$(yq -r '.port' "$f")"; db="$(yq -r '.database' "$f")"; user="$(yq -r '.username' "$f")"; envvar="$(yq -r '.password_env' "$f")"; pass="${!envvar:-}"
+  f="$(database_pick)" || return; engine="$(yq -r '.engine' < "$f")"; host="$(yq -r '.host' < "$f")"; port="$(yq -r '.port' < "$f")"; db="$(yq -r '.database' < "$f")"; user="$(yq -r '.username' < "$f")"; envvar="$(yq -r '.password_env' < "$f")"; pass="${!envvar:-}"
   case "$engine" in
     postgresql) PGPASSWORD="$pass" pg_isready -h "$host" -p "$port" -d "$db" -U "$user";;
     mysql|mariadb) MYSQL_PWD="$pass" mysqladmin --connect-timeout=5 -h "$host" -P "$port" -u "$user" ping;;
