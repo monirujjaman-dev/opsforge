@@ -9,7 +9,7 @@ scheduler_install_backup_timer() {
   pf="$OPFORGE_CONFIG_DIR/backups/$profile.yml"
   schedule="$(yq -r '.schedule.on_calendar // ""' "$pf")"
   [[ -n "$schedule" ]] || { ui_error 'Backup profile has no systemd OnCalendar schedule.'; return 2; }
-  command -v systemd-analyze >/dev/null 2>&1 && systemd-analyze calendar "$schedule" >/dev/null 2>&1 || { ui_error 'The profile schedule is not a valid systemd OnCalendar expression.'; return 2; }
+  if ! { command -v systemd-analyze >/dev/null 2>&1 && systemd-analyze calendar "$schedule" >/dev/null 2>&1; }; then ui_error 'The profile schedule is not a valid systemd OnCalendar expression.'; return 2; fi
   command -v systemctl >/dev/null 2>&1 || { ui_error 'systemctl is required.'; return 127; }
   systemctl --user show-environment >/dev/null 2>&1 || { ui_error 'The systemd user manager is unavailable. Enable a user session manager before installing timers.'; return 1; }
   command_path="$(command -v opsforge 2>/dev/null || true)"

@@ -1,0 +1,7 @@
+# Follow files named in "# shellcheck source=" directives. Those paths are
+# relative to the repository root; source-path lets ShellCheck resolve them
+# even when it is not run from the root.
+external-sources=true
+source-path=SCRIPTDIR
+source-path=SCRIPTDIR/..
+source-path=SCRIPTDIR/../..

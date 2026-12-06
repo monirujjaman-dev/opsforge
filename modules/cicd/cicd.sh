@@ -28,11 +28,11 @@ cicd_wait_for_health() {
   ui_error "Health check failed after $attempts attempts: $endpoint"
   return 1
 }
-cicd_record() { local file="$1" app="$2" commit="$3" status="$4"; local id; id="$(opsforge_id)"; mkdir -p "$OPFORGE_DATA_DIR/deployments"; jq -n --arg id "$id" --arg application "$app" --arg commit "$commit" --arg status "$status" --arg started "$(opsforge_timestamp)" '{id:$id,application:$application,commit:$commit,status:$status,started_at:$started}' > "$OPFORGE_DATA_DIR/deployments/$id.json"; }
+cicd_record() { local app="$1" commit="$2" status="$3"; local id; id="$(opsforge_id)"; mkdir -p "$OPFORGE_DATA_DIR/deployments"; jq -n --arg id "$id" --arg application "$app" --arg commit "$commit" --arg status "$status" --arg started "$(opsforge_timestamp)" '{id:$id,application:$application,commit:$commit,status:$status,started_at:$started}' > "$OPFORGE_DATA_DIR/deployments/$id.json"; }
 cicd_deploy_compose() {
-  local f app dir compose repo branch old new health_enabled health_endpoint
+  local f app dir compose branch old new health_enabled health_endpoint
   f="$(cicd_pick_app)" || return; app="$(yq -r '.name' "$f")"; [[ "$(yq -r '.hosting_type' "$f")" == docker-compose ]] || { ui_error 'Selected application is not Docker Compose hosted.'; return; }
-  dir="$(yq -r '.deployment.directory' "$f")"; compose="$(yq -r '.deployment.compose_file' "$f")"; repo="$(yq -r '.source.repository' "$f")"; branch="$(yq -r '.source.branch' "$f")"; health_enabled="$(yq -r '.health.enabled // false' "$f")"; health_endpoint="$(yq -r '.health.endpoint // ""' "$f")"
+  dir="$(yq -r '.deployment.directory' "$f")"; compose="$(yq -r '.deployment.compose_file' "$f")"; branch="$(yq -r '.source.branch' "$f")"; health_enabled="$(yq -r '.health.enabled // false' "$f")"; health_endpoint="$(yq -r '.health.endpoint // ""' "$f")"
   [[ -d "$dir/.git" ]] || { ui_error 'Application directory is not a Git checkout.'; return; }
   [[ -f "$dir/$compose" ]] || { ui_error 'Compose file not found.'; return; }
   git -C "$dir" status --porcelain | grep -q . && { ui_error 'Working tree is not clean.'; return; }
@@ -48,16 +48,16 @@ cicd_deploy_compose() {
   fi
 }
 cicd_deploy_systemd() {
-  local f app dir service repo branch old
+  local f app dir service branch old
   f="$(cicd_pick_app)" || return; app="$(yq -r '.name' "$f")"; [[ "$(yq -r '.hosting_type' "$f")" == systemd ]] || { ui_error 'Selected application is not systemd hosted.'; return; }
-  dir="$(yq -r '.deployment.directory' "$f")"; service="$(yq -r '.deployment.service_name' "$f")"; repo="$(yq -r '.source.repository' "$f")"; branch="$(yq -r '.source.branch' "$f")"
+  dir="$(yq -r '.deployment.directory' "$f")"; service="$(yq -r '.deployment.service_name' "$f")"; branch="$(yq -r '.source.branch' "$f")"
   [[ -d "$dir/.git" ]] || { ui_error 'Application directory is not a Git checkout.'; return; }
   git -C "$dir" status --porcelain | grep -q . && { ui_error 'Working tree is not clean.'; return; }
   old="$(git -C "$dir" rev-parse HEAD)"; ui_info 'This action pulls the configured repository and restarts the existing systemd service. Build/publish commands must be configured in the service unit.'; ui_confirm "Deploy $app and restart $service?" || return
   if git -C "$dir" fetch origin "$branch" && git -C "$dir" checkout "$branch" && git -C "$dir" pull --ff-only origin "$branch" && opsforge_sudo systemctl restart "$service"; then
-    cicd_record "$f" "$app" "$(git -C "$dir" rev-parse HEAD)" success; opsforge_audit "deploy:$app" success
+    cicd_record "$app" "$(git -C "$dir" rev-parse HEAD)" success; opsforge_audit "deploy:$app" success
   else
-    git -C "$dir" reset --hard "$old" || true; opsforge_sudo systemctl restart "$service" || true; cicd_record "$f" "$app" "$old" failed; opsforge_audit "deploy:$app" failed; return 1
+    git -C "$dir" reset --hard "$old" || true; opsforge_sudo systemctl restart "$service" || true; cicd_record "$app" "$old" failed; opsforge_audit "deploy:$app" failed; return 1
   fi
 }
 
@@ -100,7 +100,7 @@ cicd_deploy_dockerfile() {
   if ! docker build --pull -f "$dir/$dockerfile" -t "$image:$new" "$dir"; then
     git -C "$dir" reset --hard "$old" || true
     ui_error 'Docker image build failed; current container was not changed.'
-    cicd_record "$f" "$app" "$old" failed
+    cicd_record "$app" "$old" failed
     return 1
   fi
 
@@ -109,10 +109,10 @@ cicd_deploy_dockerfile() {
     [[ "$(docker inspect -f '{{.State.Running}}' "$container")" == true ]] && old_running=true
     docker stop "$container" >/dev/null || true
     if ! docker rename "$container" "$backup"; then
-      [[ "$old_running" == true ]] && docker start "$container" >/dev/null || true
+      if [[ "$old_running" == true ]]; then docker start "$container" >/dev/null || true; fi
       git -C "$dir" reset --hard "$old" || true
       ui_error 'Could not preserve the previous container; deployment aborted.'
-      cicd_record "$f" "$app" "$old" failed
+      cicd_record "$app" "$old" failed
       return 1
     fi
     switched=1
@@ -132,7 +132,7 @@ cicd_deploy_dockerfile() {
 
   if [[ "$started" == true ]]; then
     [[ "$switched" == 0 ]] || docker rm -f "$backup" >/dev/null
-    cicd_record "$f" "$app" "$new" success
+    cicd_record "$app" "$new" success
     opsforge_audit "deploy:$app" success
     ui_success "Dockerfile deployment completed: $new"
     return 0
@@ -141,10 +141,10 @@ cicd_deploy_dockerfile() {
   docker rm -f "$container" >/dev/null 2>&1 || true
   if [[ "$switched" == 1 ]]; then
     docker rename "$backup" "$container" || ui_error "Rollback container remains available as $backup."
-    [[ "$old_running" == true ]] && docker start "$container" >/dev/null || true
+    if [[ "$old_running" == true ]]; then docker start "$container" >/dev/null || true; fi
   fi
   git -C "$dir" reset --hard "$old" || true
-  cicd_record "$f" "$app" "$old" failed
+  cicd_record "$app" "$old" failed
   opsforge_audit "deploy:$app" failed
   ui_error 'Dockerfile deployment failed; previous container/revision rollback was attempted.'
   return 1
