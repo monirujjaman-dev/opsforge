@@ -187,7 +187,7 @@ caddy_unpublish_interactive() {
   for s in "$(caddy_sites_dir)"/*.caddy; do [[ -f "$s" ]] && names+=("$(basename "$s" .caddy)"); done
   ((${#names[@]})) || { ui_error 'No applications are served by Caddy.'; return 1; }
   n="$(ui_choose 'Stop serving which application?' "${names[@]}")" || return
-  ui_confirm "Remove the Caddy site for $n? The application keeps running." || return
+  ui_confirm "Remove the Caddy site for $n? The application keeps running." || return "$UI_BACK"
   caddy_site_unpublish "$n" && ui_success "Caddy no longer serves $n."
 }
 
@@ -207,17 +207,17 @@ caddy_logs_interactive() {
 caddy_menu() {
   while true; do
     local c
-    c="$(ui_choose 'Domains & HTTPS (Caddy)' 'Serve an application on a domain' 'Stop serving an application' 'List served applications' 'Validate and reload' 'Service status' 'View logs' 'Install Caddy' 'Back')" || return
+    c="$(ui_menu 'Domains & HTTPS (Caddy)' 'Serve an application on a domain' 'Stop serving an application' 'List served applications' 'Validate and reload' 'Service status' 'View logs' 'Install Caddy')" || return 0
     case "$c" in
-      'Serve an application on a domain') caddy_publish_interactive;;
-      'Stop serving an application') caddy_unpublish_interactive;;
-      'List served applications') caddy_sites_list;;
-      'Validate and reload') caddy_validate && caddy_reload && ui_success 'Caddy reloaded.';;
-      'Service status') systemctl status --no-pager "$OPFORGE_CADDY_SERVICE";;
-      'View logs') caddy_logs_interactive;;
-      'Install Caddy') caddy_install;;
-      Back) return;;
+      'Serve an application on a domain') ui_action "$c" caddy_publish_interactive;;
+      'Stop serving an application') ui_action "$c" caddy_unpublish_interactive;;
+      'List served applications') ui_action "$c" caddy_sites_list;;
+      'Validate and reload') ui_action "$c" caddy_validate_reload;;
+      'Service status') ui_action "$c" systemctl status --no-pager "$OPFORGE_CADDY_SERVICE";;
+      'View logs') ui_action "$c" caddy_logs_interactive;;
+      'Install Caddy') ui_action "$c" caddy_install;;
     esac
-    ui_pause
   done
 }
+
+caddy_validate_reload() { caddy_validate && caddy_reload && ui_success 'Caddy reloaded.'; }
