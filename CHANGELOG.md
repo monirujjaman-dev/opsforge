@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-06
+
+- Fixed `open ~/.config/opsforge/...: permission denied` when yq is the snap package (Ubuntu's `snap install yq`). Snap confinement blocks yq from opening files in hidden directories, so OpsForge now always feeds YAML to yq on stdin and no longer uses `yq -i`.
+
 ## [0.3.2] - 2026-12-06
 
 - Added SQL Server restore from Restic snapshots into a new database: SHA-256 sidecar check, `RESTORE VERIFYONLY ... WITH CHECKSUM`, `RESTORE DATABASE ... WITH CHECKSUM, MOVE` to new file names, and an ONLINE check afterwards. Existing databases are never overwritten.

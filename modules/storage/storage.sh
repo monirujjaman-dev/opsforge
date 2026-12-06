@@ -2,7 +2,7 @@
 storage_dir="$OPFORGE_CONFIG_DIR/storage"
 storage_menu() {
   while true; do local c; c="$(ui_choose 'Storage providers' 'Register S3-compatible storage' 'List storage registrations' 'Test storage repository' 'Initialize Restic repository' 'Back')" || return
-    case "$c" in 'Register S3-compatible storage') storage_register;; 'List storage registrations') find "$storage_dir" -maxdepth 1 -name '*.yml' -print | while read -r f; do printf '%-20s %s/%s\n' "$(yq -r '.name' "$f")" "$(yq -r '.bucket' "$f")" "$(yq -r '.repository' "$f")"; done; ui_pause;; 'Test storage repository') backup_select_repository && restic snapshots; ui_pause;; 'Initialize Restic repository') storage_initialize_repository; ui_pause;; Back) return;; esac
+    case "$c" in 'Register S3-compatible storage') storage_register;; 'List storage registrations') find "$storage_dir" -maxdepth 1 -name '*.yml' -print | while read -r f; do printf '%-20s %s/%s\n' "$(yq -r '.name' < "$f")" "$(yq -r '.bucket' < "$f")" "$(yq -r '.repository' < "$f")"; done; ui_pause;; 'Test storage repository') backup_select_repository && restic snapshots; ui_pause;; 'Initialize Restic repository') storage_initialize_repository; ui_pause;; Back) return;; esac
   done
 }
 storage_register() {
