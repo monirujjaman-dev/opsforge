@@ -13,7 +13,7 @@ jobs:
           fetch-depth: 0
       - name: Build source archive
         run: |
-          VERSION="${GITHUB_REF_NAME}"
+          VERSION="${github.ref_name}"
           tar --exclude=.git --exclude='*.tar.gz' --exclude='*.zip' -czf "opsforge-${VERSION}.tar.gz" .
           zip -qr "opsforge-${VERSION}.zip" . -x './.git/*' './*.tar.gz' './*.zip'
           sha256sum "opsforge-${VERSION}.tar.gz" "opsforge-${VERSION}.zip" > SHA256SUMS
