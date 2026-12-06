@@ -12,6 +12,7 @@ source "$OPSFORGE_ROOT/modules/logs/logs.sh"
 source "$OPSFORGE_ROOT/modules/monitoring/monitoring.sh"
 source "$OPSFORGE_ROOT/modules/scheduler/scheduler.sh"
 source "$OPSFORGE_ROOT/modules/self/self.sh"
+source "$OPSFORGE_ROOT/modules/runtimes/runtimes.sh"
 source "$OPSFORGE_ROOT/modules/security/security.sh"
 
 # Compact host status shown above the main menu. Every probe is optional and
@@ -42,7 +43,7 @@ main_menu() {
     intro="$(main_status_panel)"
     choice="$(UI_MENU_INTRO="$intro" UI_MENU_PROMPT='What would you like to manage?' ui_menu 'Home' \
       'Applications' 'Docker' 'Databases' 'Backup & restore' 'Storage providers' 'CI/CD deployments' \
-      'Git repositories' 'Scheduler' 'Logs' 'Monitoring' 'Server management' 'Security' 'System check' 'OpsForge (help, update, uninstall)')" || break
+      'Git repositories' 'Runtimes' 'Scheduler' 'Logs' 'Monitoring' 'Server management' 'Security' 'System check' 'OpsForge (help, update, uninstall)')" || break
     case "$choice" in
       Applications) ui_open 'Applications' applications_menu;;
       Docker) ui_open 'Docker' docker_menu;;
@@ -51,6 +52,7 @@ main_menu() {
       'Storage providers') ui_open 'Storage providers' storage_menu;;
       'CI/CD deployments') ui_open 'CI/CD deployments' cicd_menu;;
       'Git repositories') ui_open 'Git repositories' git_menu;;
+      Runtimes) ui_open 'Runtimes' runtimes_menu;;
       Scheduler) ui_open 'Scheduler' scheduler_menu;;
       Logs) ui_open 'Logs' logs_menu;;
       Monitoring) ui_open 'Monitoring' monitoring_menu;;
