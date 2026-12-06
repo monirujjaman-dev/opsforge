@@ -11,6 +11,7 @@ source "$OPSFORGE_ROOT/modules/storage/storage.sh"
 source "$OPSFORGE_ROOT/modules/logs/logs.sh"
 source "$OPSFORGE_ROOT/modules/monitoring/monitoring.sh"
 source "$OPSFORGE_ROOT/modules/scheduler/scheduler.sh"
+source "$OPSFORGE_ROOT/modules/system/system.sh"
 source "$OPSFORGE_ROOT/modules/self/self.sh"
 source "$OPSFORGE_ROOT/modules/runtimes/runtimes.sh"
 
@@ -42,7 +43,7 @@ main_menu() {
     intro="$(main_status_panel)"
     choice="$(UI_MENU_INTRO="$intro" UI_MENU_PROMPT='What would you like to manage?' ui_menu 'Home' \
       'Applications' 'Docker' 'Databases' 'Backup & restore' 'Storage providers' 'CI/CD deployments' \
-      'Git repositories' 'Runtimes' 'Scheduler' 'Logs' 'Monitoring' 'Server management' 'System check' 'OpsForge (help, update, uninstall)')" || break
+      'Git repositories' 'Runtimes' 'Scheduler' 'Logs' 'Monitoring' 'Server management' 'System tools' 'System check' 'OpsForge (help, update, uninstall)')" || break
     case "$choice" in
       Applications) ui_open 'Applications' applications_menu;;
       Docker) ui_open 'Docker' docker_menu;;
@@ -56,6 +57,7 @@ main_menu() {
       Logs) ui_open 'Logs' logs_menu;;
       Monitoring) ui_open 'Monitoring' monitoring_menu;;
       'Server management') ui_open 'Server management' server_menu;;
+      'System tools') ui_open 'System tools' system_menu;;
       'System check') ui_action 'System check' opsforge_doctor;;
       'OpsForge (help, update, uninstall)') ui_open 'OpsForge' self_menu;;
     esac || true

@@ -9,6 +9,7 @@
 - Added `opsforge uninstall`: removes the launcher and program directory, keeps configuration, data and logs unless `--purge` is given. Uses sudo only for root-owned paths.
 - Added `opsforge help [COMMAND]` and `opsforge COMMAND --help`.
 - Console: new "OpsForge (help, update, uninstall)" menu entry.
+- Added a **System tools** menu: manage systemd services (status, start/stop/restart/reload, enable/disable, logs), create/resize/remove a swap file and set swappiness, disk cleanup with a per-step report of space freed, and timezone/NTP settings. See docs/system-tools.md.
 
 ## [0.3.3] - 2026-12-06
 
