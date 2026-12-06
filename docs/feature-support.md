@@ -25,6 +25,8 @@
 | Backup retention | Implemented command path | Restic forget/prune; operator confirmation required |
 | Logs | Implemented | Docker, systemd and OpsForge logs |
 | Monitoring | Basic | On-demand host inspection |
+| Node.js runtimes | Basic | Official tarballs with SHA-256 check, side by side in /opt/nodejs; default version; per-app choice for systemd apps |
+| .NET runtimes | Basic | dotnet-install.sh into one shared /opt/dotnet; per-app channel for systemd apps; global.json SDK pinning |
 | Multi-server | Not implemented | Future SSH adapter |
 
 This matrix is deliberately conservative. Test all workflows against your exact OS, database versions, storage provider and permissions before production use.

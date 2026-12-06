@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Added runtime management for .NET and Node.js (menu **Runtimes**, `opsforge runtime ...`): install several versions side by side, set the default Node.js, remove unused versions, pin a .NET SDK with global.json, and pick a runtime per systemd app through a drop-in unit. See docs/runtimes.md.
+
 ## [0.3.3] - 2026-12-06
 
 - Fixed `open ~/.config/opsforge/...: permission denied` when yq is the snap package (Ubuntu's `snap install yq`). Snap confinement blocks yq from opening files in hidden directories, so OpsForge now always feeds YAML to yq on stdin and no longer uses `yq -i`.

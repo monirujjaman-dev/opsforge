@@ -27,6 +27,11 @@ opsforge_init() {
     backup_catalog_list
     return $?
   fi
+  if [[ "${1:-}" == "runtime" ]]; then
+    source "$OPSFORGE_ROOT/modules/runtimes/runtimes.sh"
+    runtime_cli "${@:2}"
+    return $?
+  fi
   opsforge_check_runtime || return $?
   # shellcheck source=modules/menu.sh
   source "$OPSFORGE_ROOT/modules/menu.sh"
@@ -81,6 +86,7 @@ Usage:
   ./opsforge.sh --help      Show this help
   opsforge backup run NAME  Run a configured backup profile (non-interactive)
   opsforge backup catalog   Show the local backup catalog
+  opsforge runtime help     Manage .NET and Node.js versions for systemd apps
 
 Configuration can be overridden with OPFORGE_CONFIG_DIR, OPFORGE_DATA_DIR,
 OPFORGE_LOG_DIR and OPFORGE_CONFIG environment variables.
