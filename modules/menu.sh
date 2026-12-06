@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 source "$OPSFORGE_ROOT/modules/server/server.sh"
 source "$OPSFORGE_ROOT/modules/applications/applications.sh"
+source "$OPSFORGE_ROOT/modules/proxy/caddy.sh"
 source "$OPSFORGE_ROOT/modules/git/git.sh"
 source "$OPSFORGE_ROOT/modules/cicd/cicd.sh"
 source "$OPSFORGE_ROOT/modules/database/database.sh"
