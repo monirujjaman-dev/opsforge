@@ -1,4 +1,4 @@
-# Feature support matrix — v0.4.0
+# Feature support matrix — v0.5.0
 
 | Area | Status | Notes |
 |---|---|---|
