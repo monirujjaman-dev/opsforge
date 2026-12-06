@@ -18,12 +18,12 @@ OpsForge is an open-source, Bash-based interactive Linux server and application 
 - Backup catalog with snapshot IDs and SHA-256 metadata; profile-scoped Restic retention.
 - PostgreSQL, MySQL/MariaDB and MongoDB logical backups plus SQL Server native `BACKUP DATABASE`.
 - Restic repository integration with S3-compatible endpoints, including explicit repository initialization.
-- Restore to a different database name for supported engines.
+- Restore to a different database name for PostgreSQL, MySQL/MariaDB, MongoDB and SQL Server.
 - Docker and systemd log inspection.
 - Basic server monitoring.
 - Operation and audit logs.
 
-SQL Server restore is not yet supported. Scheduled jobs require systemd user services and a protected credential EnvironmentFile; see [Backup & restore](docs/backup-and-restore.md).
+SQL Server backup and restore need a backup directory shared by SQL Server and OpsForge. Scheduled jobs require systemd user services and a protected credential EnvironmentFile; see [Backup & restore](docs/backup-and-restore.md).
 
 ## Quick install (Ubuntu/Debian)
 

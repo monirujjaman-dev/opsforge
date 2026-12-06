@@ -27,7 +27,8 @@
 - Local backup catalog with snapshot IDs, checksums and run metadata.
 - Profile-scoped daily/weekly/monthly Restic retention.
 - SQL Server native `BACKUP DATABASE` adapter with checksum/compression.
-- SQL Server restore selection, restore validation and recovery-drill reports (remaining work).
+- SQL Server restore into a new database with checksum and ONLINE validation.
+- Recovery-drill reports (remaining work).
 
 ## v0.4 — Extensibility
 

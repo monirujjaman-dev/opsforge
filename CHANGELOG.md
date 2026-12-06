@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+- Added SQL Server restore from Restic snapshots into a new database: SHA-256 sidecar check, `RESTORE VERIFYONLY ... WITH CHECKSUM`, `RESTORE DATABASE ... WITH CHECKSUM, MOVE` to new file names, and an ONLINE check afterwards. Existing databases are never overwritten.
+- SQL Server database registration now asks for the shared `backup_directory`.
+
 ## [0.3.0] - 2026-12-06
 
 - Added reusable database backup profiles and non-interactive `opsforge backup run` command.

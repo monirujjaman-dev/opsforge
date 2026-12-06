@@ -191,6 +191,50 @@ backup_select_repository() {
   local a s; a="$(yq -r '.access_key_env' "$f")"; s="$(yq -r '.secret_key_env' "$f")"; export AWS_ACCESS_KEY_ID="${!a:-}" AWS_SECRET_ACCESS_KEY="${!s:-}"
   [[ -n "${RESTIC_PASSWORD:-}" ]] || { ui_error 'Set RESTIC_PASSWORD before using Restic.'; return 1; }
 }
+# Restore a SQL Server native backup from a Restic snapshot into a NEW database.
+# The .bak is staged inside the profile's backup_directory so SQL Server can read it,
+# its SHA-256 is checked against the sidecar written at backup time, and the staged
+# copy is removed afterwards whatever the outcome.
+backup_restore_mssql_snapshot() {
+  local snap="$1" dbfile="$2" target="$3" host="$4" port="$5" user="$6" pass="$7"
+  local backup_dir data_dir log_dir work bak_files bak sidecar staged rc
+  backup_dir="$(yq -r '.backup_directory // ""' "$dbfile")"
+  data_dir="$(yq -r '.restore_data_directory // ""' "$dbfile")"
+  log_dir="$(yq -r '.restore_log_directory // ""' "$dbfile")"
+  [[ "$backup_dir" == /* && -d "$backup_dir" && -w "$backup_dir" ]] || {
+    opsforge_error 'SQL Server profile needs backup_directory: an existing absolute path writable by OpsForge and readable by SQL Server.'; return 2
+  }
+  [[ -n "$pass" ]] || { opsforge_error 'Database credential variable is not set.'; return 1; }
+  opsforge_require sqlcmd || return 127
+  source "$OPSFORGE_ROOT/adapters/databases/mssql/restore.sh"
+  mssql_restore_target_absent "$host" "$port" "$user" "$pass" "$target" || return
+  work="$(mktemp -d "$backup_dir/.opsforge-restore.XXXXXX")" || return 1
+  chmod 700 "$work"
+  if ! restic restore "$snap" --target "$work"; then
+    rm -rf -- "$work"; opsforge_error 'Restic restore failed.'; return 1
+  fi
+  bak_files="$(find "$work" -type f -name '*.bak')"
+  if [[ -z "$bak_files" || "$(printf '%s\n' "$bak_files" | wc -l)" -ne 1 ]]; then
+    rm -rf -- "$work"; opsforge_error 'Snapshot must contain exactly one SQL Server .bak file. Pick a SQL Server backup snapshot.'; return 1
+  fi
+  bak="$bak_files"; sidecar="$bak.sha256"
+  if [[ -f "$sidecar" ]]; then
+    if ! (cd "$(dirname "$bak")" && sha256sum -c --status "$(basename "$sidecar")"); then
+      rm -rf -- "$work"; opsforge_error 'Checksum of the restored .bak does not match the one recorded at backup time; refusing to restore.'; return 1
+    fi
+  else
+    opsforge_warn 'Snapshot has no .sha256 sidecar; relying on SQL Server CHECKSUM verification only.'
+  fi
+  staged="$backup_dir/opsforge-restore-$(opsforge_id).bak"
+  mv -- "$bak" "$staged" && chmod 0644 "$staged"
+  rm -rf -- "$work"
+  [[ -s "$staged" ]] || { rm -f -- "$staged"; opsforge_error 'Could not stage the backup file for SQL Server.'; return 1; }
+  rc=0
+  mssql_restore_database "$host" "$port" "$user" "$pass" "$backup_dir" "$staged" "$target" "$data_dir" "$log_dir" || rc=$?
+  rm -f -- "$staged"
+  return "$rc"
+}
+
 backup_restore_interactive() {
   backup_select_repository || return
   local snap target dbfile engine host port db user envvar pass tmp archive
@@ -200,6 +244,10 @@ backup_restore_interactive() {
   opsforge_safe_name "$target" || { ui_error 'Invalid target name.'; return 2; }
   [[ "$target" != "$db" ]] || { ui_error 'Restore to a different database name; in-place restore is intentionally disabled in the MVP.'; return 2; }
   ui_confirm "Restore snapshot $snap into NEW database $target on $host? This may create a database." || return
+  if [[ "$engine" == mssql ]]; then
+    backup_restore_mssql_snapshot "$snap" "$dbfile" "$target" "$host" "$port" "$user" "$pass" || { ui_error 'SQL Server restore failed. Check the messages above and the SQL Server error log.'; return 1; }
+    opsforge_audit "database-restore:$target" success; ui_success "Restore completed to $target"; return 0
+  fi
   tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' RETURN
   restic restore "$snap" --target "$tmp" || return
   archive="$(find "$tmp" -type f \( -name '*.dump' -o -name '*.sql' \) | head -1)"
@@ -216,7 +264,6 @@ backup_restore_interactive() {
       chmod 600 "$tmp/mongo-config.yml"
       mongorestore --config "$tmp/mongo-config.yml" --archive="$archive" --gzip --nsFrom="$db.*" --nsTo="$target.*"
       ;;
-    mssql) ui_error 'MSSQL restore is not enabled in this build.'; return 2;;
   esac || { ui_error 'Restore failed. Check database logs and target state.'; return 1; }
   opsforge_audit "database-restore:$target" success; ui_success "Restore completed to $target"
 }
