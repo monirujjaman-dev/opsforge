@@ -206,6 +206,7 @@ backup_restore_mssql_snapshot() {
   }
   [[ -n "$pass" ]] || { opsforge_error 'Database credential variable is not set.'; return 1; }
   opsforge_require sqlcmd || return 127
+  # shellcheck source=adapters/databases/mssql/restore.sh
   source "$OPSFORGE_ROOT/adapters/databases/mssql/restore.sh"
   mssql_restore_target_absent "$host" "$port" "$user" "$pass" "$target" || return
   work="$(mktemp -d "$backup_dir/.opsforge-restore.XXXXXX")" || return 1
