@@ -6,7 +6,7 @@ storage_menu() {
   done
 }
 storage_register() {
-  local name endpoint region bucket repo ak sk pw
+  local name endpoint region bucket repo ak sk
   name="$(ui_input 'Storage identifier' 'primary-s3')" || return; opsforge_require_safe_name "$name" || return
   endpoint="$(ui_input 'S3 endpoint URL (without s3: prefix)' 'https://s3.amazonaws.com')" || return
   [[ "$endpoint" =~ ^https:// ]] || { ui_error 'Endpoint must use HTTPS.'; return 2; }
