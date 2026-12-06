@@ -36,6 +36,19 @@ applications_register() {
     yq -P - > "$apps_dir/$name.yml"
   chmod 600 "$apps_dir/$name.yml"
   ui_success "Registered $name"; opsforge_audit "application-register:$name" success
+  if [[ -n "$domain" && -n "$port" ]] && caddy_installed && ui_confirm "Serve $name at https://$domain through Caddy now?"; then
+    caddy_site_publish "$name" "$domain" "$port" && ui_success "$name is served at https://$domain"
+  fi
+}
+
+applications_remove() {
+  local f="$1" name
+  name="$(basename "$f" .yml)"
+  ui_confirm 'Remove this application registration only? Application data will remain.' || return 0
+  if caddy_site_exists "$name" && ui_confirm "Also stop serving $name through Caddy?"; then
+    caddy_site_unpublish "$name" || return
+  fi
+  rm -f -- "$f"
 }
 
 applications_select_file() {
@@ -99,12 +112,13 @@ applications_lifecycle() {
 applications_menu() {
   while true; do
     local c
-    c="$(ui_choose 'Application management' 'List applications' 'Register application' 'Start/stop/restart/status/logs' 'Remove registration' 'Back')" || return
+    c="$(ui_choose 'Application management' 'List applications' 'Register application' 'Start/stop/restart/status/logs' 'Domains & HTTPS (Caddy)' 'Remove registration' 'Back')" || return
     case "$c" in
       'List applications') applications_list;;
       'Register application') applications_register; ui_pause;;
       'Start/stop/restart/status/logs') applications_lifecycle;;
-      'Remove registration') local f; f="$(applications_select_file)" || continue; ui_confirm 'Remove this application registration only? Application data will remain.' && rm -f -- "$f"; ui_pause;;
+      'Domains & HTTPS (Caddy)') caddy_menu;;
+      'Remove registration') local f; f="$(applications_select_file)" || continue; applications_remove "$f"; ui_pause;;
       Back) return;;
     esac
   done
