@@ -51,9 +51,24 @@ This installs for the current user under `~/.local/opt/opsforge` and creates `~/
 ./opsforge.sh
 ```
 
+## Update
+
+```bash
+opsforge update --check   # is a newer release out?
+opsforge update           # install it (asks first; --yes to skip)
+opsforge update --version v0.3.3
+```
+
+Run it as your normal user; it uses sudo only to replace a root-owned install such as `/opt/opsforge`. The release archive is verified against `SHA256SUMS` and its `VERSION`, as the installer does, and the old version is restored if the replacement fails. Configuration, data and logs are not touched. A Git checkout is not replaced: use `git pull --ff-only`.
+
 ## Uninstall
 
-For the system-wide install, remove `/usr/local/bin/opsforge` and `/opt/opsforge` after checking that the paths still point to this installation. For a user install, run `./bootstrap/uninstall.sh`. Neither approach should remove runtime configuration or backup data without reviewing it.
+```bash
+opsforge uninstall            # remove launcher and program, keep config/data/logs
+opsforge uninstall --purge    # also delete config, data, logs and OpsForge backup timers
+```
+
+Run it as the user whose configuration you want to keep or remove, not with sudo; it uses sudo only for root-owned paths. Remote backups and running applications are never touched. Both commands are also in the console under "OpsForge (help, update, uninstall)". `./bootstrap/uninstall.sh` still removes only the user launcher.
 
 ## First-run checks
 
