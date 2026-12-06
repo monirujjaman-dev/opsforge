@@ -5,7 +5,7 @@ scheduler_profile_env_file() { printf '%s/secrets/backup-%s.env' "$OPFORGE_CONFI
 
 scheduler_install_backup_timer() {
   local profile pf schedule env_file service_file timer_file command_path escaped_config escaped_data escaped_log
-  profile="$(backup_profile_pick)" || return 1
+  profile="$(backup_profile_pick)" || return
   pf="$OPFORGE_CONFIG_DIR/backups/$profile.yml"
   schedule="$(yq -r '.schedule.on_calendar // ""' "$pf")"
   [[ -n "$schedule" ]] || { ui_error 'Backup profile has no systemd OnCalendar schedule.'; return 2; }
@@ -77,23 +77,25 @@ UNIT
 
 scheduler_disable_backup_timer() {
   local profile
-  profile="$(backup_profile_pick)" || return 1
+  profile="$(backup_profile_pick)" || return
   systemctl --user disable --now "opsforge-backup-$profile.timer" || return 1
   yq -i '.schedule.enabled = false' "$OPFORGE_CONFIG_DIR/backups/$profile.yml"
   opsforge_audit "backup-timer-disable:$profile" success
   ui_success "Disabled timer for $profile"
 }
 
+scheduler_list_timers() {
+  systemctl --user list-timers --all 'opsforge-*' --no-pager 2>/dev/null || ui_info 'No user timers found or systemd user manager is unavailable.'
+}
 scheduler_menu() {
   while true; do
     local c
-    c="$(ui_choose 'Scheduler' 'List OpsForge timers' 'Create backup profile' 'Install/enable backup timer' 'Disable backup timer' 'Back')" || return
+    c="$(ui_menu 'Scheduler' 'List OpsForge timers' 'Create backup profile' 'Install/enable backup timer' 'Disable backup timer')" || return 0
     case "$c" in
-      'List OpsForge timers') systemctl --user list-timers --all 'opsforge-*' --no-pager 2>/dev/null || ui_info 'No user timers found or systemd user manager is unavailable.'; ui_pause;;
-      'Create backup profile') backup_profile_create; ui_pause;;
-      'Install/enable backup timer') scheduler_install_backup_timer; ui_pause;;
-      'Disable backup timer') scheduler_disable_backup_timer; ui_pause;;
-      Back) return;;
+      'List OpsForge timers') ui_action "$c" scheduler_list_timers;;
+      'Create backup profile') ui_action "$c" backup_profile_create;;
+      'Install/enable backup timer') ui_action "$c" scheduler_install_backup_timer;;
+      'Disable backup timer') ui_action "$c" scheduler_disable_backup_timer;;
     esac
   done
 }

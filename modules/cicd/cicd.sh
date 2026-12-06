@@ -1,14 +1,12 @@
 #!/usr/bin/env bash
 cicd_menu() {
-  while true; do local c; c="$(ui_choose 'CI/CD' 'Deploy registered Docker Compose application' 'Deploy registered Dockerfile application' 'Deploy registered systemd application (configured artifact)' 'View deployment history' 'Back')" || return
+  while true; do local c; c="$(ui_menu 'CI/CD deployments' 'Deploy registered Docker Compose application' 'Deploy registered Dockerfile application' 'Deploy registered systemd application (configured artifact)' 'View deployment history')" || return 0
     case "$c" in
-      'Deploy registered Docker Compose application') cicd_deploy_compose;;
-      'Deploy registered Dockerfile application') cicd_deploy_dockerfile;;
-      'Deploy registered systemd application (configured artifact)') cicd_deploy_systemd;;
+      'Deploy registered Docker Compose application') ui_action "$c" cicd_deploy_compose;;
+      'Deploy registered Dockerfile application') ui_action "$c" cicd_deploy_dockerfile;;
+      'Deploy registered systemd application (configured artifact)') ui_action "$c" cicd_deploy_systemd;;
       'View deployment history') find "$OPFORGE_DATA_DIR/deployments" -type f -name '*.json' -print0 | xargs -0 -r jq -r '[.id,.application,.commit,.status,.started_at] | @tsv' | column -t -s $'\t' | gum pager || true;;
-      Back) return;;
     esac
-    ui_pause
   done
 }
 cicd_pick_app() { applications_select_file; }
@@ -36,7 +34,7 @@ cicd_deploy_compose() {
   [[ -d "$dir/.git" ]] || { ui_error 'Application directory is not a Git checkout.'; return; }
   [[ -f "$dir/$compose" ]] || { ui_error 'Compose file not found.'; return; }
   git -C "$dir" status --porcelain | grep -q . && { ui_error 'Working tree is not clean.'; return; }
-  old="$(git -C "$dir" rev-parse HEAD)"; ui_confirm "Deploy $app from $branch?" || return
+  old="$(git -C "$dir" rev-parse HEAD)"; ui_confirm "Deploy $app from $branch?" || return "$UI_BACK"
   local id; id="$(opsforge_id)"; mkdir -p "$OPFORGE_DATA_DIR/deployments"
   if git -C "$dir" fetch origin "$branch" && git -C "$dir" checkout "$branch" && git -C "$dir" pull --ff-only origin "$branch" && (cd "$dir" && docker compose -f "$compose" config -q && docker compose -f "$compose" up -d --build) && { [[ "$health_enabled" != true ]] || cicd_wait_for_health "$health_endpoint"; }; then
     new="$(git -C "$dir" rev-parse HEAD)"; jq -n --arg id "$id" --arg application "$app" --arg previous "$old" --arg commit "$new" --arg status success --arg started "$(opsforge_timestamp)" '{id:$id,application:$application,previous_commit:$previous,commit:$commit,status:$status,started_at:$started}' > "$OPFORGE_DATA_DIR/deployments/$id.json"; opsforge_audit "deploy:$app" success; ui_success "Deployment completed: $new"
@@ -53,7 +51,7 @@ cicd_deploy_systemd() {
   dir="$(yq -r '.deployment.directory' "$f")"; service="$(yq -r '.deployment.service_name' "$f")"; branch="$(yq -r '.source.branch' "$f")"
   [[ -d "$dir/.git" ]] || { ui_error 'Application directory is not a Git checkout.'; return; }
   git -C "$dir" status --porcelain | grep -q . && { ui_error 'Working tree is not clean.'; return; }
-  old="$(git -C "$dir" rev-parse HEAD)"; ui_info 'This action pulls the configured repository and restarts the existing systemd service. Build/publish commands must be configured in the service unit.'; ui_confirm "Deploy $app and restart $service?" || return
+  old="$(git -C "$dir" rev-parse HEAD)"; ui_info 'This action pulls the configured repository and restarts the existing systemd service. Build/publish commands must be configured in the service unit.'; ui_confirm "Deploy $app and restart $service?" || return "$UI_BACK"
   if git -C "$dir" fetch origin "$branch" && git -C "$dir" checkout "$branch" && git -C "$dir" pull --ff-only origin "$branch" && opsforge_sudo systemctl restart "$service"; then
     cicd_record "$app" "$(git -C "$dir" rev-parse HEAD)" success; opsforge_audit "deploy:$app" success
   else
@@ -86,7 +84,7 @@ cicd_deploy_dockerfile() {
   command -v docker >/dev/null 2>&1 || { ui_error 'Docker is required.'; return 127; }
   git -C "$dir" status --porcelain | grep -q . && { ui_error 'Working tree is not clean.'; return 1; }
   old="$(git -C "$dir" rev-parse HEAD)"
-  ui_confirm "Build and deploy $app from branch $branch?" || return
+  ui_confirm "Build and deploy $app from branch $branch?" || return "$UI_BACK"
   if ! git -C "$dir" fetch origin "$branch" ||
      ! git -C "$dir" checkout "$branch" ||
      ! git -C "$dir" pull --ff-only origin "$branch"; then

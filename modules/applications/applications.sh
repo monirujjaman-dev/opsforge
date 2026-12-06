@@ -2,19 +2,18 @@
 apps_dir="$OPFORGE_CONFIG_DIR/applications"
 
 applications_list() {
-  ui_header 'Registered applications'
+  printf '%s\n' "$(ui_dim "$(printf '%-24s %-14s %-12s' NAME HOSTING TYPE)")"
   local found=0 f
   while IFS= read -r f; do
     found=1
     printf '%-24s %-14s %-12s\n' "$(yq -r '.name' "$f")" "$(yq -r '.hosting_type' "$f")" "$(yq -r '.type' "$f")"
   done < <(find "$apps_dir" -maxdepth 1 -type f -name '*.yml' | sort)
-  (( found )) || echo 'No applications registered.'
-  ui_pause
+  (( found )) || ui_info 'No applications registered yet. Choose "Register application" to add one.'
 }
 
 applications_register() {
   local name type hosting path repo branch port domain dockerfile env_file
-  name="$(ui_input 'Application identifier (letters, numbers, . _ -)' 'my-app')" || return
+  name="$(ui_input 'Application identifier, e.g. my-app (letters, numbers, . _ -)' '')" || return
   opsforge_require_safe_name "$name" || return
   [[ ! -e "$apps_dir/$name.yml" ]] || { ui_error 'Application already exists.'; return 1; }
   type="$(ui_choose 'Application type' dotnet node python static custom)" || return
@@ -32,8 +31,8 @@ applications_register() {
     [[ "$dockerfile" != /* && "$dockerfile" != *".."* ]] || { ui_error 'Dockerfile path must be a safe relative path.'; return 2; }
   fi
   jq -n --arg name "$name" --arg type "$type" --arg hosting "$hosting" --arg repo "$repo" --arg branch "$branch" --arg path "$path" --arg port "$port" --arg domain "$domain" --arg dockerfile "$dockerfile" --arg env_file "$env_file" \
-    '{version:2,id:$name,name:$name,type:$type,hosting_type:$hosting,source:{repository:$repo,branch:$branch},deployment:{directory:$path,compose_file:"docker-compose.yml",dockerfile:$dockerfile,image:"opsforge/"+$name,container_name:$name,env_file:(if $env_file == "" then null else $env_file end),service_name:$name,port:(if $port == "" then null else ($port|tonumber) end),domain:$domain},health:{enabled:false,endpoint:""}}' |
-    yq -P - > "$apps_dir/$name.yml"
+    '{version:2,id:$name,name:$name,type:$type,hosting_type:$hosting,source:{repository:$repo,branch:$branch},deployment:{directory:$path,compose_file:"docker-compose.yml",dockerfile:$dockerfile,image:("opsforge/"+$name),container_name:$name,env_file:(if $env_file == "" then null else $env_file end),service_name:$name,port:(if $port == "" then null else ($port|tonumber) end),domain:$domain},health:{enabled:false,endpoint:""}}' |
+    yq -P - > "$apps_dir/$name.yml" || { rm -f -- "$apps_dir/$name.yml"; ui_error 'Could not write the application registration.'; return 1; }
   chmod 600 "$apps_dir/$name.yml"
   ui_success "Registered $name"; opsforge_audit "application-register:$name" success
 }
@@ -42,7 +41,7 @@ applications_select_file() {
   local files=() names=() f n
   while IFS= read -r f; do files+=("$f"); names+=("$(basename "$f" .yml)"); done < <(find "$apps_dir" -maxdepth 1 -type f -name '*.yml' | sort)
   ((${#files[@]})) || { ui_error 'No applications registered.'; return 1; }
-  n="$(ui_choose 'Select application' "${names[@]}")" || return 1
+  n="$(ui_choose 'Select application' "${names[@]}")" || return
   printf '%s' "$apps_dir/$n.yml"
 }
 
@@ -75,37 +74,42 @@ applications_lifecycle() {
   compose="$(yq -r '.deployment.compose_file // "docker-compose.yml"' "$f")"
   service="$(yq -r '.deployment.service_name // .name' "$f")"
   container="$(yq -r '.deployment.container_name // .name' "$f")"
-  action="$(ui_choose "$name action" start stop restart status logs)" || return
+  action="$(ui_choose "What should happen to $name?" start stop restart status logs)" || return
   case "$hosting:$action" in
     docker-compose:start) (cd "$dir" && opsforge_run "app-start:$name" docker compose -f "$compose" up -d);;
-    docker-compose:stop) ui_confirm "Stop $name?" && (cd "$dir" && docker compose -f "$compose" stop);;
+    docker-compose:stop) ui_confirm "Stop $name?" || return "$UI_BACK"; (cd "$dir" && docker compose -f "$compose" stop);;
     docker-compose:restart) (cd "$dir" && docker compose -f "$compose" restart);;
     docker-compose:status) (cd "$dir" && docker compose -f "$compose" ps);;
     docker-compose:logs) (cd "$dir" && docker compose -f "$compose" logs --tail 200 -f);;
     dockerfile:start) applications_dockerfile_start "$f" "$name" "$dir";;
-    dockerfile:stop) ui_confirm "Stop $name?" && docker stop "$container";;
+    dockerfile:stop) ui_confirm "Stop $name?" || return "$UI_BACK"; docker stop "$container";;
     dockerfile:restart) docker restart "$container";;
     dockerfile:status) docker container inspect "$container" --format 'Status: {{.State.Status}} | Image: {{.Config.Image}}';;
     dockerfile:logs) docker logs --tail 200 -f "$container";;
     systemd:start) opsforge_sudo systemctl start "$service";;
-    systemd:stop) ui_confirm "Stop $name?" && opsforge_sudo systemctl stop "$service";;
+    systemd:stop) ui_confirm "Stop $name?" || return "$UI_BACK"; opsforge_sudo systemctl stop "$service";;
     systemd:restart) opsforge_sudo systemctl restart "$service";;
     systemd:status) systemctl status --no-pager "$service";;
     systemd:logs) journalctl -u "$service" -n 200 -f;;
   esac
-  ui_pause
+}
+
+applications_remove() {
+  local f
+  f="$(applications_select_file)" || return
+  ui_confirm 'Remove this application registration only? Application data will remain.' || return "$UI_BACK"
+  rm -f -- "$f"; ui_success "Removed registration $(basename "$f" .yml)."
 }
 
 applications_menu() {
   while true; do
     local c
-    c="$(ui_choose 'Application management' 'List applications' 'Register application' 'Start/stop/restart/status/logs' 'Remove registration' 'Back')" || return
+    c="$(ui_menu 'Applications' 'List applications' 'Register application' 'Start/stop/restart/status/logs' 'Remove registration')" || return 0
     case "$c" in
-      'List applications') applications_list;;
-      'Register application') applications_register; ui_pause;;
-      'Start/stop/restart/status/logs') applications_lifecycle;;
-      'Remove registration') local f; f="$(applications_select_file)" || continue; ui_confirm 'Remove this application registration only? Application data will remain.' && rm -f -- "$f"; ui_pause;;
-      Back) return;;
+      'List applications') ui_action "$c" applications_list;;
+      'Register application') ui_action "$c" applications_register;;
+      'Start/stop/restart/status/logs') ui_action "$c" applications_lifecycle;;
+      'Remove registration') ui_action "$c" applications_remove;;
     esac
   done
 }

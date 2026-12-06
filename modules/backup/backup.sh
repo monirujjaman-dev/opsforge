@@ -142,7 +142,7 @@ backup_profile_run() {
 
 backup_profile_create() {
   local name db storage schedule daily weekly monthly path
-  name="$(ui_input 'Backup profile identifier' 'nightly-production')" || return
+  name="$(ui_input 'Backup profile identifier, e.g. nightly-production' '')" || return
   opsforge_safe_name "$name" || { ui_error 'Invalid profile name.'; return 2; }
   path="$backup_profile_dir/$name.yml"
   [[ ! -e "$path" ]] || { ui_error 'A backup profile with this name already exists.'; return 2; }
@@ -176,14 +176,16 @@ backup_profile_pick() {
   local files=() names=() f
   while IFS= read -r f; do files+=("$f"); names+=("$(basename "$f" .yml)"); done < <(find "$backup_profile_dir" -maxdepth 1 -type f -name '*.yml' | sort)
   ((${#files[@]})) || { ui_error 'No backup profiles found. Create one first.'; return 1; }
-  local n; n="$(ui_choose 'Select backup profile' "${names[@]}")" || return 1; printf '%s' "$n"
+  local n; n="$(ui_choose 'Select backup profile' "${names[@]}")" || return; printf '%s' "$n"
 }
 
 backup_menu() {
-  while true; do local c; c="$(ui_choose 'Backup & restore' 'Create database backup' 'Create backup profile' 'Run backup profile now' 'View backup catalog' 'List Restic snapshots' 'Restore database backup (guided)' 'Apply retention policy' 'Back')" || return
-    case "$c" in 'Create database backup') backup_database_interactive; ui_pause;; 'Create backup profile') backup_profile_create; ui_pause;; 'Run backup profile now') local p; p="$(backup_profile_pick)" && backup_profile_run "$p"; ui_pause;; 'View backup catalog') backup_catalog_list; ui_pause;; 'List Restic snapshots') backup_select_repository && restic snapshots --json | jq -r '.[] | [.id,.time,.hostname,(.tags|join(","))] | @tsv' | column -t -s $'\t' | gum pager; ui_pause;; 'Restore database backup (guided)') backup_restore_interactive; ui_pause;; 'Apply retention policy') backup_retention_interactive; ui_pause;; Back) return;; esac
+  while true; do local c; c="$(ui_menu 'Backup & restore' 'Create database backup' 'Create backup profile' 'Run backup profile now' 'View backup catalog' 'List Restic snapshots' 'Restore database backup (guided)' 'Apply retention policy')" || return 0
+    case "$c" in 'Create database backup') ui_action "$c" backup_database_interactive;; 'Create backup profile') ui_action "$c" backup_profile_create;; 'Run backup profile now') ui_action "$c" backup_profile_run_interactive;; 'View backup catalog') backup_catalog_list;; 'List Restic snapshots') ui_action "$c" backup_snapshots_list;; 'Restore database backup (guided)') ui_action "$c" backup_restore_interactive;; 'Apply retention policy') ui_action "$c" backup_retention_interactive;; esac
   done
 }
+backup_profile_run_interactive() { local p; p="$(backup_profile_pick)" || return; backup_profile_run "$p"; }
+backup_snapshots_list() { backup_select_repository || return; restic snapshots --json | jq -r '.[] | [.id,.time,.hostname,(.tags|join(","))] | @tsv' | column -t -s $'\t' | gum pager; }
 backup_select_repository() {
   local f endpoint bucket repo
   f="$(storage_pick)" || return 1; endpoint="$(yq -r '.endpoint' "$f")"; bucket="$(yq -r '.bucket' "$f")"; repo="$(yq -r '.repository' "$f")"
@@ -245,7 +247,7 @@ backup_restore_interactive() {
   target="$(ui_input 'Restore destination database name (must be a NEW database)' "${db}_restored")" || return
   opsforge_safe_name "$target" || { ui_error 'Invalid target name.'; return 2; }
   [[ "$target" != "$db" ]] || { ui_error 'Restore to a different database name; in-place restore is intentionally disabled in the MVP.'; return 2; }
-  ui_confirm "Restore snapshot $snap into NEW database $target on $host? This may create a database." || return
+  ui_confirm "Restore snapshot $snap into NEW database $target on $host? This may create a database." || return "$UI_BACK"
   if [[ "$engine" == mssql ]]; then
     backup_restore_mssql_snapshot "$snap" "$dbfile" "$target" "$host" "$port" "$user" "$pass" || { ui_error 'SQL Server restore failed. Check the messages above and the SQL Server error log.'; return 1; }
     opsforge_audit "database-restore:$target" success; ui_success "Restore completed to $target"; return 0
@@ -273,6 +275,6 @@ backup_retention_interactive() {
   backup_select_repository || return
   local keep_d keep_w keep_m; keep_d="$(ui_input 'Keep daily snapshots' 7)" || return; keep_w="$(ui_input 'Keep weekly snapshots' 4)" || return; keep_m="$(ui_input 'Keep monthly snapshots' 12)" || return
   [[ "$keep_d$keep_w$keep_m" =~ ^[0-9]+$ ]] || { ui_error 'Retention values must be numeric.'; return 2; }
-  ui_confirm 'Apply Restic retention and prune repository? This permanently removes expired snapshots.' || return
+  ui_confirm 'Apply Restic retention and prune repository? This permanently removes expired snapshots.' || return "$UI_BACK"
   restic forget --keep-daily "$keep_d" --keep-weekly "$keep_w" --keep-monthly "$keep_m" --prune
 }
