@@ -3,7 +3,7 @@
 # enable/disable at boot, and journal logs.
 
 services_menu() {
-  system_has_systemd || { ui_action "$(ui_breadcrumb)" system_require_systemd; return 0; }
+  system_has_systemd || { ui_action Services system_require_systemd; return 0; }
   while true; do
     local c; c="$(ui_menu 'Services' 'All services' 'Running services' 'Failed services')" || return 0
     case "$c" in

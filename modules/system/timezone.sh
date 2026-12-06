@@ -2,7 +2,7 @@
 # Timezone and time synchronisation (systemd-timedated; chrony when installed).
 
 timezone_menu() {
-  system_has_systemd || { ui_action "$(ui_breadcrumb)" system_require_systemd; return 0; }
+  system_has_systemd || { ui_action 'Timezone & time sync' system_require_systemd; return 0; }
   while true; do
     local c; c="$(UI_MENU_INTRO="$(timezone_summary)" ui_menu 'Timezone & time sync' 'Show time settings' 'Change timezone' 'Turn NTP sync on' 'Turn NTP sync off' 'Sync now')" || return 0
     case "$c" in
