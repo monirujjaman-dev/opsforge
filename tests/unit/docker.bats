@@ -43,6 +43,7 @@ STUB
     local opt; for opt in "${@:2}"; do [[ "$opt" == "$answer"* ]] && { printf '%s' "$opt"; return 0; }; done
     return 1
   }
+  UI_BACK=10
   ui_confirm() { printf 'CONFIRM %s\n' "$1" >> "$DOCKER_LOG"; [[ "${CONFIRM:-no}" == yes ]]; }
   ui_header() { printf '%s\n' "$1"; }
   ui_pause() { :; }
@@ -80,7 +81,7 @@ choose() { printf '%s\n' "$@" > "$TEST_TMP/choices"; }
 
 @test "stopping a container asks first and does nothing when declined" {
   run docker_container_action web stop
-  [ "$status" -eq 0 ]
+  [ "$status" -eq "$UI_BACK" ]
   grep -q '^CONFIRM Stop web?' "$DOCKER_LOG"
   ! grep -q '^stop web' "$DOCKER_LOG"
 }
@@ -158,5 +159,12 @@ choose() { printf '%s\n' "$@" > "$TEST_TMP/choices"; }
 }
 
 @test "the main menu offers Docker" {
-  grep -q "Docker) docker_menu" "$ROOT/modules/menu.sh"
+  grep -q "Docker) ui_open 'Docker' docker_menu" "$ROOT/modules/menu.sh"
+}
+
+@test "following logs leaves the console's Ctrl+C trap alone" {
+  trap 'printf x' INT
+  docker_follow true >/dev/null
+  [[ "$(trap -p INT)" == *"printf x"* ]]
+  trap - INT
 }

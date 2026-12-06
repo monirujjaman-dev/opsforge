@@ -29,18 +29,16 @@ docker_valid_container() { [[ "$1" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]]; }
 
 docker_pager() { if [[ -t 1 ]] && command -v gum >/dev/null 2>&1; then gum pager; else cat; fi; }
 
-# Run a long-running command (logs -f, stats) so Ctrl+C stops it but not OpsForge.
+# Run a long-running command (logs -f, stats). The console's INT trap
+# (ui_session_begin) keeps OpsForge alive while Ctrl+C stops the command.
 docker_follow() {
   ui_info 'Press Ctrl+C to stop.'
-  trap ':' INT
-  ( trap - INT; "$@" ) || true
-  trap - INT
+  "$@" || true
 }
 
 # ---------------------------------------------------------------- engine
 
 docker_engine_status() {
-  ui_header 'Docker status'
   if ! docker_installed; then echo 'Docker: not installed'; return 0; fi
   printf 'Client: %s\n' "$(docker version --format '{{.Client.Version}}' 2>/dev/null || echo unknown)"
   if command -v systemctl >/dev/null 2>&1; then
@@ -61,7 +59,7 @@ Images: {{.Images}}'
 docker_engine_install() {
   if docker_installed; then ui_info "Docker is already installed: $(docker --version)"; return 0; fi
   opsforge_require curl || return
-  ui_confirm "Install Docker Engine and the Compose plugin using Docker's script from $DOCKER_INSTALL_URL?" || return 0
+  ui_confirm "Install Docker Engine and the Compose plugin using Docker's script from $DOCKER_INSTALL_URL?" || return "$UI_BACK"
   local script; script="$(mktemp)"
   if ! curl -fsSL "$DOCKER_INSTALL_URL" -o "$script"; then ui_error 'Could not download the Docker install script.'; rm -f -- "$script"; return 1; fi
   if ! opsforge_run docker-install opsforge_sudo sh "$script"; then
@@ -84,8 +82,8 @@ docker_engine_service() {
   docker_require || return
   opsforge_require systemctl || return
   case "$action" in
-    stop) ui_confirm 'Stop the Docker service? All running containers will stop.' || return 0;;
-    restart) ui_confirm 'Restart the Docker service? Running containers will restart.' || return 0;;
+    stop) ui_confirm 'Stop the Docker service? All running containers will stop.' || return "$UI_BACK";;
+    restart) ui_confirm 'Restart the Docker service? Running containers will restart.' || return "$UI_BACK";;
     start|enable|disable) ;;
     *) ui_error "Unknown action: $action"; return 2;;
   esac
@@ -109,7 +107,7 @@ docker_prune() {
   docker_require || return
   local what
   what="$(ui_choose 'Clean up unused Docker data' \
-    'Stopped containers' 'Dangling images' 'All unused images' 'Build cache' 'Unused networks' 'Unused volumes (deletes data)' 'Everything except volumes' 'Back')" || return 0
+    'Stopped containers' 'Dangling images' 'All unused images' 'Build cache' 'Unused networks' 'Unused volumes (deletes data)' 'Everything except volumes')" || return
   local args=() prompt
   case "$what" in
     'Stopped containers') args=(container prune -f); prompt='Remove all stopped containers?';;
@@ -119,9 +117,9 @@ docker_prune() {
     'Unused networks') args=(network prune -f); prompt='Remove networks not used by any container?';;
     'Unused volumes (deletes data)') args=(volume prune -a -f); prompt='Delete every volume not attached to a container? Data in them (databases, uploads) is lost for good.';;
     'Everything except volumes') args=(system prune -a -f); prompt='Remove stopped containers, unused networks, unused images and build cache?';;
-    *) return 0;;
+    *) return "$UI_BACK";;
   esac
-  ui_confirm "$prompt" || return 0
+  ui_confirm "$prompt" || return "$UI_BACK"
   docker_cli system df
   opsforge_run "docker-prune:${args[0]}" docker_cli "${args[@]}" || { ui_error 'Prune failed.'; return 1; }
   opsforge_audit "docker-prune:${args[0]}" success
@@ -131,17 +129,16 @@ docker_prune() {
 docker_engine_menu() {
   while true; do
     local c
-    c="$(ui_choose 'Docker engine' 'Status' 'Install Docker' 'Start' 'Stop' 'Restart' 'Start on boot' 'Disk usage' 'Clean up (prune)' 'Back')" || return 0
+    c="$(ui_menu 'Engine' 'Status' 'Install Docker' 'Start' 'Stop' 'Restart' 'Start on boot' 'Disk usage' 'Clean up (prune)')" || return 0
     case "$c" in
-      Status) docker_engine_status; ui_pause;;
-      'Install Docker') docker_engine_install; ui_pause;;
-      Start) docker_engine_service start; ui_pause;;
-      Stop) docker_engine_service stop; ui_pause;;
-      Restart) docker_engine_service restart; ui_pause;;
-      'Start on boot') docker_engine_service enable; ui_pause;;
+      Status) ui_action 'Docker status' docker_engine_status;;
+      'Install Docker') ui_action "$c" docker_engine_install;;
+      Start) ui_action 'Start Docker' docker_engine_service start;;
+      Stop) ui_action 'Stop Docker' docker_engine_service stop;;
+      Restart) ui_action 'Restart Docker' docker_engine_service restart;;
+      'Start on boot') ui_action "$c" docker_engine_service enable;;
       'Disk usage') docker_disk_usage;;
-      'Clean up (prune)') docker_prune; ui_pause;;
-      *) return 0;;
+      'Clean up (prune)') ui_action "$c" docker_prune;;
     esac
   done
 }
@@ -154,19 +151,19 @@ docker_containers_list() {
 }
 
 # Print the chosen container's name. Options look like "name  (state, image)".
-# Returns 1 when the user cancels, 3 when there is nothing to choose.
+# Returns UI_BACK when the user goes back, 3 when there is nothing to choose.
 docker_select_container() {
   local lines=() labels=() line name state image choice
   docker_require >&2 || return
   mapfile -t lines < <(docker_cli ps -a --format '{{.Names}}|{{.State}}|{{.Image}}' 2>/dev/null)
-  ((${#lines[@]})) || { ui_error 'No containers found.' >&2; return 3; }
+  ((${#lines[@]})) || { ui_error 'No containers found.'; return 3; }
   for line in "${lines[@]}"; do
     IFS='|' read -r name state image <<<"$line"
     labels+=("$name  ($state, $image)")
   done
-  choice="$(ui_choose 'Select container' "${labels[@]}")" || return 1
+  choice="$(ui_choose 'Select container' "${labels[@]}")" || return
   name="${choice%%  (*}"
-  docker_valid_container "$name" || { ui_error "Invalid container name: $name" >&2; return 2; }
+  docker_valid_container "$name" || { ui_error "Invalid container name: $name"; return 2; }
   printf '%s' "$name"
 }
 
@@ -174,7 +171,7 @@ docker_container_state() { docker_cli container inspect --format '{{.State.Statu
 
 docker_container_logs() {
   local c="$1" mode
-  mode="$(ui_choose "Logs for $c" 'Last 200 lines' 'Last 1000 lines' 'Follow live' 'Back')" || return 0
+  mode="$(ui_choose "Logs for $c" 'Last 200 lines' 'Last 1000 lines' 'Follow live')" || return
   case "$mode" in
     'Last 200 lines') docker_cli logs --timestamps --tail 200 "$c" 2>&1 | docker_pager;;
     'Last 1000 lines') docker_cli logs --timestamps --tail 1000 "$c" 2>&1 | docker_pager;;
@@ -192,10 +189,10 @@ docker_container_shell() {
 docker_container_remove() {
   local c="$1" args=(rm)
   if [[ "$(docker_container_state "$c")" == running ]]; then
-    ui_confirm "$c is running. Stop and remove it?" || return 0
+    ui_confirm "$c is running. Stop and remove it?" || return "$UI_BACK"
     args+=(-f)
   else
-    ui_confirm "Remove container $c? Named volumes are kept." || return 0
+    ui_confirm "Remove container $c? Named volumes are kept." || return "$UI_BACK"
   fi
   opsforge_run "docker-rm:$c" docker_cli "${args[@]}" "$c" >/dev/null || { ui_error "Could not remove $c."; return 1; }
   opsforge_audit "docker-rm:$c" success
@@ -207,9 +204,9 @@ docker_container_action() {
   docker_valid_container "$c" || { ui_error "Invalid container name: $c"; return 2; }
   case "$action" in
     start) opsforge_run "docker-start:$c" docker_cli start "$c" >/dev/null && ui_success "Started $c.";;
-    stop) ui_confirm "Stop $c?" || return 0
+    stop) ui_confirm "Stop $c?" || return "$UI_BACK"
       opsforge_run "docker-stop:$c" docker_cli stop "$c" >/dev/null && opsforge_audit "docker-stop:$c" success && ui_success "Stopped $c.";;
-    restart) ui_confirm "Restart $c?" || return 0
+    restart) ui_confirm "Restart $c?" || return "$UI_BACK"
       opsforge_run "docker-restart:$c" docker_cli restart "$c" >/dev/null && opsforge_audit "docker-restart:$c" success && ui_success "Restarted $c.";;
     logs) docker_container_logs "$c";;
     inspect) docker_cli container inspect "$c" 2>&1 | docker_pager;;
@@ -221,23 +218,23 @@ docker_container_action() {
 }
 
 docker_container_manage() {
-  local c action
-  local rc=0
+  local c action rc=0
+  ui_header 'Manage a container'
   c="$(docker_select_container)" || rc=$?
-  if (( rc )); then (( rc == 1 )) || ui_pause; return 0; fi
+  if (( rc )); then (( rc == UI_BACK )) || ui_pause; return 0; fi
   while true; do
-    action="$(ui_choose "Container $c ($(docker_container_state "$c" || echo gone))" \
-      Logs Start Stop Restart 'Open shell' Inspect 'Resource usage' Remove Back)" || return 0
+    action="$(UI_MENU_PROMPT="$c is $(docker_container_state "$c" || echo gone)" ui_menu "Container $c" \
+      Logs Start Stop Restart 'Open shell' Inspect 'Resource usage' Remove)" || return 0
     case "$action" in
-      Logs) docker_container_action "$c" logs;;
-      Start) docker_container_action "$c" start; ui_pause;;
-      Stop) docker_container_action "$c" stop; ui_pause;;
-      Restart) docker_container_action "$c" restart; ui_pause;;
-      'Open shell') docker_container_action "$c" shell;;
+      Logs) ui_action "Logs: $c" docker_container_action "$c" logs;;
+      Start) ui_action "Start $c" docker_container_action "$c" start;;
+      Stop) ui_action "Stop $c" docker_container_action "$c" stop;;
+      Restart) ui_action "Restart $c" docker_container_action "$c" restart;;
+      'Open shell') ui_action "Shell: $c" docker_container_action "$c" shell;;
       Inspect) docker_container_action "$c" inspect;;
-      'Resource usage') docker_container_action "$c" stats; ui_pause;;
-      Remove) docker_container_action "$c" remove; ui_pause; return 0;;
-      *) return 0;;
+      'Resource usage') ui_action "Resource usage: $c" docker_container_action "$c" stats;;
+      Remove) ui_action "Remove $c" docker_container_action "$c" remove
+        docker_cli container inspect "$c" >/dev/null 2>&1 || return 0;;
     esac
   done
 }
@@ -250,15 +247,14 @@ docker_images_list() {
 docker_menu() {
   while true; do
     local c
-    c="$(ui_choose 'Docker' 'Containers' 'Manage a container' 'Live resource usage' 'Images' 'Engine (install, start/stop, cleanup)' 'Back')" || return 0
-    if [[ "$c" != Engine* && "$c" != Back ]] && ! docker_require; then ui_pause; continue; fi
+    c="$(ui_menu 'Docker' 'Containers' 'Manage a container' 'Live resource usage' 'Images' 'Engine (install, start/stop, cleanup)')" || return 0
+    if [[ "$c" != Engine* ]] && ! docker_installed; then ui_action "$c" docker_require; continue; fi
     case "$c" in
       Containers) docker_containers_list;;
-      'Manage a container') docker_container_manage;;
-      'Live resource usage') docker_follow docker_cli stats;;
+      'Manage a container') ui_open "$c" docker_container_manage;;
+      'Live resource usage') ui_action "$c" docker_follow docker_cli stats;;
       Images) docker_images_list;;
-      'Engine (install, start/stop, cleanup)') docker_engine_menu;;
-      *) return 0;;
+      'Engine (install, start/stop, cleanup)') ui_open 'Engine' docker_engine_menu;;
     esac
   done
 }

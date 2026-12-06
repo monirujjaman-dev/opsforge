@@ -48,7 +48,7 @@ The installer downloads the GitHub release archive, verifies its SHA-256 checksu
 2. Clone this repository.
 3. Run `./bootstrap/install.sh` as a normal user.
 4. Ensure `~/.local/bin` is in `PATH`.
-5. Run `opsforge`.
+5. Run `opsforge`. `opsforge help` lists commands; `opsforge update` and `opsforge uninstall` manage the installation.
 
 For a source checkout without installing:
 
@@ -69,7 +69,7 @@ See [Architecture](docs/architecture.md) and [Directory structure](docs/director
 - Secrets are referenced through environment variables; passwords must not be written into YAML.
 - Destructive operations require confirmation.
 - Restore-to-original-database is intentionally disabled in the initial release.
-- The uninstall script preserves configuration, application data and backups.
+- `opsforge uninstall` preserves configuration, application data and backups unless `--purge` is given.
 - Review every deployment and backup profile before running it.
 
 ## Development

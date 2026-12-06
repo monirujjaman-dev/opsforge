@@ -36,7 +36,7 @@ This matrix is deliberately conservative. Test all workflows against your exact 
 - Public GitHub release installer with SHA-256 archive verification (requires published release assets).
 - Optional HTTP health-check gating for Docker Compose deployments. Set `health.enabled: true` and a full `http://` or `https://` `health.endpoint` in an application profile. The deploy polls up to 12 times at five-second intervals (each request has a five-second timeout). The deploy waits for the endpoint and enters the existing Git rollback path if it does not become healthy.
 
-The GitHub Actions workflows use `actions/checkout@v6` and `softprops/action-gh-release@v3`, which target the Node.js 24 Actions runtime. The checksum manifest is not a signed provenance statement. Review release artifacts and installer source before root installation. Robust systemd deployment health checks, proxy configuration management, and multi-host orchestration remain outside this release.
+The GitHub Actions workflows use `actions/checkout@v6` and `softprops/action-gh-release@v3`, which target the Node.js 24 Actions runtime. The checksum manifest is not a signed provenance statement. Review release artifacts and installer source before root installation. Robust systemd deployment health checks, Nginx configuration management, and multi-host orchestration remain outside this release.
 
 
 ## v0.2.0 Dockerfile notes
