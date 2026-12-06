@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - Added runtime management for .NET and Node.js (menu **Runtimes**, `opsforge runtime ...`): install several versions side by side, set the default Node.js, remove unused versions, pin a .NET SDK with global.json, and pick a runtime per systemd app through a drop-in unit. See docs/runtimes.md.
+- Added a Docker menu: engine status, install (Docker's get.docker.com script, optional docker group), start/stop/restart/start on boot, disk usage and cleanup (prune) with a confirmation per action; container list, logs (tail or follow), start/stop/restart, open shell, inspect, resource usage and remove; image list. Docker runs through sudo when the user is not in the docker group.
 - Added Caddy reverse proxy management (Applications > Domains & HTTPS (Caddy)): install Caddy as a background systemd service, serve a registered application on a domain with automatic HTTPS, stop serving it, list served apps, validate and reload, and view service or per-domain access logs. Each app gets its own snippet in `/etc/caddy/sites/`; every change is checked with `caddy validate` and rolled back if Caddy rejects it.
 - Added `opsforge update`: downloads a GitHub release, checks it against `SHA256SUMS` and the tag like the installer does, and replaces the installation in place (restoring the old version if the swap fails). `--check`, `--version TAG`, `--force`, `--yes`.
 - Added `opsforge uninstall`: removes the launcher and program directory, keeps configuration, data and logs unless `--purge` is given. Uses sudo only for root-owned paths.

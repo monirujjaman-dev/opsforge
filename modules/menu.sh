@@ -2,6 +2,7 @@
 source "$OPSFORGE_ROOT/modules/server/server.sh"
 source "$OPSFORGE_ROOT/modules/applications/applications.sh"
 source "$OPSFORGE_ROOT/modules/proxy/caddy.sh"
+source "$OPSFORGE_ROOT/modules/docker/docker.sh"
 source "$OPSFORGE_ROOT/modules/git/git.sh"
 source "$OPSFORGE_ROOT/modules/cicd/cicd.sh"
 source "$OPSFORGE_ROOT/modules/database/database.sh"
@@ -40,10 +41,11 @@ main_menu() {
   while true; do
     intro="$(main_status_panel)"
     choice="$(UI_MENU_INTRO="$intro" UI_MENU_PROMPT='What would you like to manage?' ui_menu 'Home' \
-      'Applications' 'Databases' 'Backup & restore' 'Storage providers' 'CI/CD deployments' \
+      'Applications' 'Docker' 'Databases' 'Backup & restore' 'Storage providers' 'CI/CD deployments' \
       'Git repositories' 'Runtimes' 'Scheduler' 'Logs' 'Monitoring' 'Server management' 'System check' 'OpsForge (help, update, uninstall)')" || break
     case "$choice" in
       Applications) ui_open 'Applications' applications_menu;;
+      Docker) ui_open 'Docker' docker_menu;;
       Databases) ui_open 'Databases' database_menu;;
       'Backup & restore') ui_open 'Backup & restore' backup_menu;;
       'Storage providers') ui_open 'Storage providers' storage_menu;;
