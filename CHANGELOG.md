@@ -11,6 +11,7 @@
 - Console: new "OpsForge (help, update, uninstall)" menu entry.
 - Added a **System tools** menu: manage systemd services (status, start/stop/restart/reload, enable/disable, logs), create/resize/remove a swap file and set swappiness, disk cleanup with a per-step report of space freed, and timezone/NTP settings. See docs/system-tools.md.
 - The installer now installs the tools OpsForge uses: gum, yq (release binary, never the snap), jq, git, curl and flock, plus Docker Engine and Caddy unless declined (`--no-docker`, `--no-caddy`, or answering no). Tools already present are skipped; downloads are SHA-256 checked. Works with apt and dnf on amd64 and arm64. `--tools-only` adds the tools to an existing install. The shared code is in `core/deps.sh`.
+- Added a Security menu: firewall (UFW or firewalld), Fail2Ban (install, status, banned IPs, unban, SSH jail settings), SSH port change and root login control, with lockout safeguards. See docs/security.md.
 
 ## [0.3.3] - 2026-12-06
 
