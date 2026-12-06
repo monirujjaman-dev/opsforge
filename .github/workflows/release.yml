@@ -13,16 +13,19 @@ jobs:
           fetch-depth: 0
       - name: Build source archive
         run: |
-          VERSION="${github.ref_name}"
-          tar --exclude=.git --exclude='*.tar.gz' --exclude='*.zip' -czf "opsforge-${VERSION}.tar.gz" .
-          zip -qr "opsforge-${VERSION}.zip" . -x './.git/*' './*.tar.gz' './*.zip'
-          sha256sum "opsforge-${VERSION}.tar.gz" "opsforge-${VERSION}.zip" > SHA256SUMS
+          VERSION="${GITHUB_REF_NAME}"
+          DIST="${RUNNER_TEMP}/dist"
+          mkdir -p "${DIST}"
+          # Write archives outside the checkout so tar/zip never read their own output.
+          tar --exclude=.git -czf "${DIST}/opsforge-${VERSION}.tar.gz" .
+          zip -qr "${DIST}/opsforge-${VERSION}.zip" . -x './.git/*'
+          (cd "${DIST}" && sha256sum "opsforge-${VERSION}.tar.gz" "opsforge-${VERSION}.zip" > SHA256SUMS)
       - name: Publish release assets
         uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: |
-            opsforge-${{ github.ref_name }}.tar.gz
-            opsforge-${{ github.ref_name }}.zip
-            SHA256SUMS
+            ${{ runner.temp }}/dist/opsforge-${{ github.ref_name }}.tar.gz
+            ${{ runner.temp }}/dist/opsforge-${{ github.ref_name }}.zip
+            ${{ runner.temp }}/dist/SHA256SUMS
