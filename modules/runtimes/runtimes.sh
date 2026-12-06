@@ -441,44 +441,61 @@ runtime_menu_assign() {
   runtime_app_assign "$f" "$runtime" "$version"
 }
 
+runtime_menu_node_install() {
+  local spec
+  spec="$(ui_input 'Node.js version (lts, latest, 22 or 22.11.0)' 'lts')" || return
+  runtime_node_install "${spec:-lts}"
+}
+
+# Pick an installed Node.js version, then run FN VERSION.
+runtime_menu_node_pick() {
+  local header="$1" fn="$2" item choices=()
+  mapfile -t choices < <(runtime_node_versions)
+  ((${#choices[@]})) || { ui_error 'No Node.js versions installed.'; return 1; }
+  item="$(ui_choose "$header" "${choices[@]}")" || return
+  "$fn" "$item"
+}
+
+runtime_menu_node_remove_confirmed() { ui_confirm "Remove Node.js $1?" || return "$UI_BACK"; runtime_node_remove "$1"; }
+
+runtime_menu_dotnet_install() {
+  local kind spec
+  kind="$(ui_choose 'What to install' sdk aspnetcore dotnet)" || return
+  spec="$(ui_input 'Channel or version (8.0, 9.0, LTS, STS or exact)' 'LTS')" || return
+  runtime_dotnet_install "${spec:-LTS}" "$kind"
+}
+
+runtime_menu_dotnet_remove() {
+  local item choices=()
+  mapfile -t choices < <(runtime_dotnet_items)
+  ((${#choices[@]})) || { ui_error 'No .NET SDKs or runtimes installed.'; return 1; }
+  item="$(ui_choose 'Remove .NET item' "${choices[@]}")" || return
+  ui_confirm "Remove .NET $item?" || return "$UI_BACK"
+  runtime_dotnet_remove "${item%% *}" "${item#* }"
+}
+
+runtime_menu_dotnet_pin() {
+  local item dir choices=()
+  mapfile -t choices < <(runtime_dotnet_items | awk '$1 == "sdk" {print $2}')
+  ((${#choices[@]})) || { ui_error 'No .NET SDKs installed.'; return 1; }
+  item="$(ui_choose 'SDK version' "${choices[@]}")" || return
+  dir="$(ui_input 'Directory to pin (writes global.json)' '/opt/apps/')" || return
+  runtime_dotnet_pin_sdk "$dir" "$item"
+}
+
 runtimes_menu() {
+  local c
   while true; do
-    local c spec kind item choices=()
-    ui_header 'Runtimes'
-    runtime_list
-    printf '\n'
-    c="$(ui_choose 'Runtime management' 'Install Node.js' 'Set default Node.js' 'Remove Node.js' 'Install .NET' 'Remove .NET item' 'Pin .NET SDK for a directory' 'Assign runtime to a systemd app' 'Back')" || return
+    c="$(UI_MENU_INTRO="$(runtime_list)" ui_menu 'Runtimes' 'Install Node.js' 'Set default Node.js' 'Remove Node.js' \
+      'Install .NET' 'Remove .NET item' 'Pin .NET SDK for a directory' 'Assign runtime to a systemd app')" || return 0
     case "$c" in
-      'Install Node.js')
-        spec="$(ui_input 'Node.js version (lts, latest, 22 or 22.11.0)' 'lts')" || continue
-        runtime_node_install "${spec:-lts}"; ui_pause;;
-      'Set default Node.js')
-        mapfile -t choices < <(runtime_node_versions)
-        ((${#choices[@]})) || { ui_error 'No Node.js versions installed.'; ui_pause; continue; }
-        item="$(ui_choose 'Default Node.js version' "${choices[@]}")" || continue
-        runtime_node_set_default "$item"; ui_pause;;
-      'Remove Node.js')
-        mapfile -t choices < <(runtime_node_versions)
-        ((${#choices[@]})) || { ui_error 'No Node.js versions installed.'; ui_pause; continue; }
-        item="$(ui_choose 'Remove Node.js version' "${choices[@]}")" || continue
-        ui_confirm "Remove Node.js $item?" && runtime_node_remove "$item"; ui_pause;;
-      'Install .NET')
-        kind="$(ui_choose 'What to install' sdk aspnetcore dotnet)" || continue
-        spec="$(ui_input 'Channel or version (8.0, 9.0, LTS, STS or exact)' 'LTS')" || continue
-        runtime_dotnet_install "${spec:-LTS}" "$kind"; ui_pause;;
-      'Remove .NET item')
-        mapfile -t choices < <(runtime_dotnet_items)
-        ((${#choices[@]})) || { ui_error 'No .NET SDKs or runtimes installed.'; ui_pause; continue; }
-        item="$(ui_choose 'Remove .NET item' "${choices[@]}")" || continue
-        ui_confirm "Remove .NET $item?" && runtime_dotnet_remove "${item%% *}" "${item#* }"; ui_pause;;
-      'Pin .NET SDK for a directory')
-        mapfile -t choices < <(runtime_dotnet_items | awk '$1 == "sdk" {print $2}')
-        ((${#choices[@]})) || { ui_error 'No .NET SDKs installed.'; ui_pause; continue; }
-        item="$(ui_choose 'SDK version' "${choices[@]}")" || continue
-        spec="$(ui_input 'Directory to pin (writes global.json)' '/opt/apps/')" || continue
-        runtime_dotnet_pin_sdk "$spec" "$item"; ui_pause;;
-      'Assign runtime to a systemd app') runtime_menu_assign; ui_pause;;
-      Back) return;;
+      'Install Node.js') ui_action "$c" runtime_menu_node_install;;
+      'Set default Node.js') ui_action "$c" runtime_menu_node_pick 'Default Node.js version' runtime_node_set_default;;
+      'Remove Node.js') ui_action "$c" runtime_menu_node_pick 'Remove Node.js version' runtime_menu_node_remove_confirmed;;
+      'Install .NET') ui_action "$c" runtime_menu_dotnet_install;;
+      'Remove .NET item') ui_action "$c" runtime_menu_dotnet_remove;;
+      'Pin .NET SDK for a directory') ui_action "$c" runtime_menu_dotnet_pin;;
+      'Assign runtime to a systemd app') ui_action "$c" runtime_menu_assign;;
     esac
   done
 }
