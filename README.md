@@ -19,6 +19,7 @@ OpsForge is an open-source, Bash-based interactive Linux server and application 
 - PostgreSQL, MySQL/MariaDB and MongoDB logical backups plus SQL Server native `BACKUP DATABASE`.
 - Restic repository integration with S3-compatible endpoints, including explicit repository initialization.
 - Restore to a different database name for PostgreSQL, MySQL/MariaDB, MongoDB and SQL Server.
+- Docker engine and container management: install, start/stop, cleanup, container logs, shell, restart and removal.
 - Docker and systemd log inspection.
 - Basic server monitoring.
 - Operation and audit logs.
