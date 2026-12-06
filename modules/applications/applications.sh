@@ -35,6 +35,9 @@ applications_register() {
     yq -P - > "$apps_dir/$name.yml" || { rm -f -- "$apps_dir/$name.yml"; ui_error 'Could not write the application registration.'; return 1; }
   chmod 600 "$apps_dir/$name.yml"
   ui_success "Registered $name"; opsforge_audit "application-register:$name" success
+  if [[ -n "$domain" && -n "$port" ]] && caddy_installed && ui_confirm "Serve $name at https://$domain through Caddy now?"; then
+    caddy_site_publish "$name" "$domain" "$port" && ui_success "$name is served at https://$domain"
+  fi
 }
 
 applications_select_file() {
@@ -98,17 +101,22 @@ applications_remove() {
   local f
   f="$(applications_select_file)" || return
   ui_confirm 'Remove this application registration only? Application data will remain.' || return "$UI_BACK"
+  local name; name="$(basename "$f" .yml)"
+  if caddy_site_exists "$name" && ui_confirm "Also stop serving $name through Caddy?"; then
+    caddy_site_unpublish "$name" || return
+  fi
   rm -f -- "$f"; ui_success "Removed registration $(basename "$f" .yml)."
 }
 
 applications_menu() {
   while true; do
     local c
-    c="$(ui_menu 'Applications' 'List applications' 'Register application' 'Start/stop/restart/status/logs' 'Remove registration')" || return 0
+    c="$(ui_menu 'Applications' 'List applications' 'Register application' 'Start/stop/restart/status/logs' 'Domains & HTTPS (Caddy)' 'Remove registration')" || return 0
     case "$c" in
       'List applications') ui_action "$c" applications_list;;
       'Register application') ui_action "$c" applications_register;;
       'Start/stop/restart/status/logs') ui_action "$c" applications_lifecycle;;
+      'Domains & HTTPS (Caddy)') ui_open "$c" caddy_menu;;
       'Remove registration') ui_action "$c" applications_remove;;
     esac
   done

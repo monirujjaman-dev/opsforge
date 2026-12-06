@@ -4,6 +4,7 @@
 |---|---|---|
 | Gum CLI | Implemented | Interactive menus and basic components |
 | Server inspection | Implemented | Read-only host information |
+| Docker engine and containers | Implemented | Install, service control, disk usage, prune; container logs, start/stop/restart, shell, inspect, stats, remove. Destructive actions ask first |
 | Docker Compose lifecycle | Implemented | Uses compose file in registered app directory |
 | Dockerfile lifecycle | Basic | Builds a local image and runs a named container; supports one host/container port mapping and an optional env file |
 | systemd lifecycle | Implemented | Existing unit must already be configured |
@@ -35,7 +36,7 @@ This matrix is deliberately conservative. Test all workflows against your exact 
 - Public GitHub release installer with SHA-256 archive verification (requires published release assets).
 - Optional HTTP health-check gating for Docker Compose deployments. Set `health.enabled: true` and a full `http://` or `https://` `health.endpoint` in an application profile. The deploy polls up to 12 times at five-second intervals (each request has a five-second timeout). The deploy waits for the endpoint and enters the existing Git rollback path if it does not become healthy.
 
-The GitHub Actions workflows use `actions/checkout@v6` and `softprops/action-gh-release@v3`, which target the Node.js 24 Actions runtime. The checksum manifest is not a signed provenance statement. Review release artifacts and installer source before root installation. Robust systemd deployment health checks, proxy configuration management, and multi-host orchestration remain outside this release.
+The GitHub Actions workflows use `actions/checkout@v6` and `softprops/action-gh-release@v3`, which target the Node.js 24 Actions runtime. The checksum manifest is not a signed provenance statement. Review release artifacts and installer source before root installation. Robust systemd deployment health checks, Nginx configuration management, and multi-host orchestration remain outside this release.
 
 
 ## v0.2.0 Dockerfile notes
