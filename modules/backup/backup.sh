@@ -47,7 +47,7 @@ backup_configure_repository_file() {
   [[ "$endpoint" == https://* && -n "$bucket" && -n "$repo" ]] || { opsforge_error 'Storage profile is incomplete or does not use HTTPS.'; return 2; }
   [[ "$ak" =~ ^[A-Z_][A-Z0-9_]*$ && "$sk" =~ ^[A-Z_][A-Z0-9_]*$ ]] || { opsforge_error 'Storage credential environment variable names are invalid.'; return 2; }
   export RESTIC_REPOSITORY="s3:${endpoint}/${bucket}/${repo}"
-  export AWS_DEFAULT_REGION="$(yq -r '.region // "us-east-1"' "$storage_file")"
+  AWS_DEFAULT_REGION="$(yq -r '.region // "us-east-1"' "$storage_file")"; export AWS_DEFAULT_REGION
   export AWS_ACCESS_KEY_ID="${!ak:-}" AWS_SECRET_ACCESS_KEY="${!sk:-}"
   [[ -n "$AWS_ACCESS_KEY_ID" && -n "$AWS_SECRET_ACCESS_KEY" && -n "${RESTIC_PASSWORD:-}" ]] || {
     opsforge_error "Set $ak, $sk and RESTIC_PASSWORD in the process environment (use the profile's protected systemd EnvironmentFile for scheduled jobs)."; return 1;
@@ -105,6 +105,7 @@ backup_profile_run() {
       mongodump --config "$tmp/mongo-config.yml" --archive="$dump_file" --gzip;;
     mssql)
       opsforge_require sqlcmd || return 127
+      # shellcheck source=adapters/databases/mssql/backup.sh
       source "$OPSFORGE_ROOT/adapters/databases/mssql/backup.sh"
       mssql_backup_database "$host" "$port" "$db" "$user" "$pass" "$tmp" "$dump_file" || { opsforge_error 'SQL Server native backup failed.'; rm -f -- "$dump_file"; return 1; }
       ;;
@@ -148,7 +149,7 @@ backup_profile_create() {
   db="$(database_pick)" || return; db="$(basename "$db" .yml)"
   storage="$(storage_pick)" || return; storage="$(basename "$storage" .yml)"
   schedule="$(ui_input 'systemd OnCalendar expression (e.g. *-*-* 02:00:00)' '*-*-* 02:00:00')" || return
-  command -v systemd-analyze >/dev/null 2>&1 && systemd-analyze calendar "$schedule" >/dev/null 2>&1 || { ui_error 'Invalid OnCalendar expression (systemd-analyze could not validate it).'; return 2; }
+  if ! { command -v systemd-analyze >/dev/null 2>&1 && systemd-analyze calendar "$schedule" >/dev/null 2>&1; }; then ui_error 'Invalid OnCalendar expression (systemd-analyze could not validate it).'; return 2; fi
   daily="$(ui_input 'Keep daily snapshots' '7')" || return; weekly="$(ui_input 'Keep weekly snapshots' '4')" || return; monthly="$(ui_input 'Keep monthly snapshots' '12')" || return
   [[ "$daily$weekly$monthly" =~ ^[0-9]+$ ]] || { ui_error 'Retention values must be non-negative integers.'; return 2; }
   jq -n --arg name "$name" --arg db "$db" --arg storage "$storage" --arg schedule "$schedule" \
@@ -187,7 +188,7 @@ backup_select_repository() {
   local f endpoint bucket repo
   f="$(storage_pick)" || return 1; endpoint="$(yq -r '.endpoint' "$f")"; bucket="$(yq -r '.bucket' "$f")"; repo="$(yq -r '.repository' "$f")"
   export RESTIC_REPOSITORY="s3:${endpoint}/${bucket}/${repo}"
-  export AWS_DEFAULT_REGION="$(yq -r '.region' "$f")"
+  AWS_DEFAULT_REGION="$(yq -r '.region' "$f")"; export AWS_DEFAULT_REGION
   local a s; a="$(yq -r '.access_key_env' "$f")"; s="$(yq -r '.secret_key_env' "$f")"; export AWS_ACCESS_KEY_ID="${!a:-}" AWS_SECRET_ACCESS_KEY="${!s:-}"
   [[ -n "${RESTIC_PASSWORD:-}" ]] || { ui_error 'Set RESTIC_PASSWORD before using Restic.'; return 1; }
 }

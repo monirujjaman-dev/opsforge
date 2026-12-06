@@ -2,6 +2,7 @@
 server_overview() {
   ui_header 'Server overview'
   printf 'Hostname: %s\n' "$(hostname)"
+  # shellcheck source=/dev/null
   . /etc/os-release 2>/dev/null || true
   printf 'OS: %s\nKernel: %s\nUptime: %s\n' "${PRETTY_NAME:-unknown}" "$(uname -r)" "$(uptime -p 2>/dev/null || true)"
   printf '\nCPU\n'; nproc 2>/dev/null || true; lscpu 2>/dev/null | grep -E 'Model name|CPU\(s\)' | head -2 || true

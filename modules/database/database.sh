@@ -6,7 +6,7 @@ database_menu() {
   done
 }
 database_register() {
-  local name engine host port db user cred backup_directory
+  local name engine host port db user cred
   name="$(ui_input 'Connection identifier' 'production-db')" || return; opsforge_require_safe_name "$name" || return
   engine="$(ui_choose 'Database engine' postgresql mysql mariadb mssql mongodb)" || return
   host="$(ui_input 'Host' '127.0.0.1')" || return
