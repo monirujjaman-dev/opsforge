@@ -113,6 +113,16 @@ ui_input() {
   printf '%s' "$value"
 }
 
+# Hidden text prompt for secrets; the answer is never echoed or recorded.
+ui_password() {
+  local value rc=0
+  ui_hints 'enter accept' 'esc back'
+  value="$(gum input --password --header "$1" --placeholder "" --width 72)" || rc=$?
+  ui_nav_status "$rc" || return
+  ui_answered "$1" '(hidden)'
+  printf '%s' "$value"
+}
+
 ui_write() {
   local value rc=0
   ui_hints 'ctrl+d save' 'esc back'

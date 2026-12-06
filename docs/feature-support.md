@@ -21,6 +21,8 @@
 | MongoDB backup/restore | Implemented path | mongodump archive; restore namespace remapping |
 | SQL Server backup | Basic | Native BACKUP DATABASE via sqlcmd; SQL Server-local/shared backup path required |
 | SQL Server restore | Basic | Native RESTORE DATABASE into a new database with checksum verification and MOVE to new file names; same shared backup path as backup |
+| Installed database servers | Basic | Detects PostgreSQL, MySQL, MariaDB, MongoDB, SQL Server (native or Docker); sessions, settings, users, grants, databases. Tested against official images (PG 16, MySQL 8.4, MariaDB 11, Mongo 7, SQL Server 2022) and native PG 16 / MariaDB 10.11 on Ubuntu 24.04 |
+| Database public/local access | Basic | Native servers: bind address + UFW/firewalld rule, verified and rolled back. Containers: reported with the port mapping to change |
 | S3-compatible storage | Implemented via Restic | Requires provider endpoint compatibility and valid credentials |
 | Scheduled unattended backups | Basic | systemd user timers; requires user manager, protected EnvironmentFile and optional lingering for boot-time runs |
 | Backup retention | Implemented command path | Restic forget/prune; operator confirmation required |
