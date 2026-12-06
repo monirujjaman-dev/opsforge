@@ -163,3 +163,25 @@ teardown() {
   caddy_site_publish shop shop.example.com 8080 2>/dev/null || rc=$?
   [ "$rc" -eq 127 ]
 }
+
+@test "installing Caddy uses the installer's shared code, then imports the sites" {
+  caddy_installed() { return 1; }
+  mkdir -p "$TEST_TMP/root/core"
+  printf 'deps_install_caddy() { echo deps_install_caddy >> "$CALLS"; }\n' > "$TEST_TMP/root/core/deps.sh"
+  OPSFORGE_ROOT="$TEST_TMP/root"
+  run caddy_install
+  [ "$status" -eq 0 ]
+  grep -q '^deps_install_caddy' "$CALLS"
+  grep -q 'import' "$OPFORGE_CADDY_DIR/Caddyfile"
+  grep -q "systemctl enable --now caddy" "$CALLS"
+}
+
+@test "a failed Caddy install is reported" {
+  caddy_installed() { return 1; }
+  mkdir -p "$TEST_TMP/root/core"
+  printf 'deps_install_caddy() { return 1; }\n' > "$TEST_TMP/root/core/deps.sh"
+  OPSFORGE_ROOT="$TEST_TMP/root"
+  run caddy_install
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Caddy installation failed"* ]]
+}

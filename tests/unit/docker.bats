@@ -151,6 +151,25 @@ choose() { printf '%s\n' "$@" > "$TEST_TMP/choices"; }
   ! grep -q CONFIRM "$DOCKER_LOG"
 }
 
+@test "installing Docker uses the installer's shared code" {
+  docker_installed() { return 1; }
+  mkdir -p "$TEST_TMP/root/core"
+  printf 'deps_install_docker() { echo deps_install_docker >> "$DOCKER_LOG"; }\n' > "$TEST_TMP/root/core/deps.sh"
+  OPSFORGE_ROOT="$TEST_TMP/root" CONFIRM=yes SUDO_USER=root run docker_engine_install
+  [ "$status" -eq 0 ]
+  grep -q '^CONFIRM Install Docker Engine' "$DOCKER_LOG"
+  grep -q '^deps_install_docker' "$DOCKER_LOG"
+}
+
+@test "a failed Docker install is reported" {
+  docker_installed() { return 1; }
+  mkdir -p "$TEST_TMP/root/core"
+  printf 'deps_install_docker() { return 1; }\n' > "$TEST_TMP/root/core/deps.sh"
+  OPSFORGE_ROOT="$TEST_TMP/root" CONFIRM=yes run docker_engine_install
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Docker installation failed"* ]]
+}
+
 @test "missing docker gives a clear message" {
   docker_installed() { return 1; }
   run -127 docker_containers_list

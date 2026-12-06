@@ -145,20 +145,12 @@ caddy_sites_list() {
 
 caddy_install() {
   if caddy_installed; then opsforge_info "Caddy is already installed: $(caddy version 2>/dev/null | head -1)"; return 0; fi
-  local key list
-  if command -v apt-get >/dev/null 2>&1; then
-    key=/usr/share/keyrings/caddy-stable-archive-keyring.gpg
-    list=/etc/apt/sources.list.d/caddy-stable.list
-    opsforge_sudo apt-get install -y debian-keyring debian-archive-keyring apt-transport-https curl gnupg || return
-    curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | opsforge_sudo gpg --dearmor --yes -o "$key" || return
-    curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | opsforge_sudo tee "$list" >/dev/null || return
-    opsforge_sudo chmod o+r "$key" "$list"
-    opsforge_sudo apt-get update && opsforge_sudo apt-get install -y caddy || return
-  elif command -v dnf >/dev/null 2>&1; then
-    opsforge_sudo dnf install -y 'dnf-command(copr)' || return
-    opsforge_sudo dnf copr enable -y @caddy/caddy && opsforge_sudo dnf install -y caddy || return
-  else
-    opsforge_error 'Automatic Caddy install supports apt and dnf. See https://caddyserver.com/docs/install'
+  # Same code as the installer: Caddy's apt repository or its COPR.
+  # shellcheck source=core/deps.sh
+  . "$OPSFORGE_ROOT/core/deps.sh"
+  if ! opsforge_run caddy-install deps_install_caddy; then
+    opsforge_audit caddy-install failed
+    opsforge_error 'Caddy installation failed.'
     return 1
   fi
   caddy_ensure_import || return
