@@ -333,3 +333,10 @@ STUB
   run bash "$ROOT/opsforge.sh" runtime list
   [ "$status" -eq 0 ]; [[ "$output" == *"22.12.0 (default)"* ]]
 }
+
+@test "cli: opsforge help runtime and runtime --help show the runtime commands" {
+  run bash "$ROOT/opsforge.sh" help runtime
+  [ "$status" -eq 0 ]; [[ "$output" == *"opsforge runtime use APP"* ]]
+  run bash "$ROOT/opsforge.sh" runtime --help
+  [ "$status" -eq 0 ]; [[ "$output" == *"opsforge runtime use APP"* ]]
+}
