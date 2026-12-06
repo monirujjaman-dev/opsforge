@@ -4,6 +4,7 @@
 |---|---|---|
 | Gum CLI | Implemented | Interactive menus and basic components |
 | Server inspection | Implemented | Read-only host information |
+| Docker engine and containers | Implemented | Install, service control, disk usage, prune; container logs, start/stop/restart, shell, inspect, stats, remove. Destructive actions ask first |
 | Docker Compose lifecycle | Implemented | Uses compose file in registered app directory |
 | Dockerfile lifecycle | Basic | Builds a local image and runs a named container; supports one host/container port mapping and an optional env file |
 | systemd lifecycle | Implemented | Existing unit must already be configured |
