@@ -37,6 +37,12 @@ opsforge_init() {
     backup_catalog_list
     return $?
   fi
+  if [[ "${1:-}" == "runtime" ]]; then
+    # shellcheck source=modules/runtimes/runtimes.sh
+    source "$OPSFORGE_ROOT/modules/runtimes/runtimes.sh"
+    runtime_cli "${@:2}"
+    return $?
+  fi
   opsforge_check_runtime || return $?
   # shellcheck source=modules/menu.sh
   source "$OPSFORGE_ROOT/modules/menu.sh"
