@@ -4,6 +4,7 @@
 |---|---|---|
 | Gum CLI | Implemented | Interactive menus and basic components |
 | Server inspection | Implemented | Read-only host information |
+| Docker engine and containers | Implemented | Install, service control, disk usage, prune; container logs, start/stop/restart, shell, inspect, stats, remove. Destructive actions ask first |
 | Docker Compose lifecycle | Implemented | Uses compose file in registered app directory |
 | Dockerfile lifecycle | Basic | Builds a local image and runs a named container; supports one host/container port mapping and an optional env file |
 | systemd lifecycle | Implemented | Existing unit must already be configured |
@@ -25,6 +26,8 @@
 | Backup retention | Implemented command path | Restic forget/prune; operator confirmation required |
 | Logs | Implemented | Docker, systemd and OpsForge logs |
 | Monitoring | Basic | On-demand host inspection |
+| Node.js runtimes | Basic | Official tarballs with SHA-256 check, side by side in /opt/nodejs; default version; per-app choice for systemd apps |
+| .NET runtimes | Basic | dotnet-install.sh into one shared /opt/dotnet; per-app channel for systemd apps; global.json SDK pinning |
 | Multi-server | Not implemented | Future SSH adapter |
 
 This matrix is deliberately conservative. Test all workflows against your exact OS, database versions, storage provider and permissions before production use.

@@ -2,6 +2,7 @@
 source "$OPSFORGE_ROOT/modules/server/server.sh"
 source "$OPSFORGE_ROOT/modules/applications/applications.sh"
 source "$OPSFORGE_ROOT/modules/proxy/caddy.sh"
+source "$OPSFORGE_ROOT/modules/docker/docker.sh"
 source "$OPSFORGE_ROOT/modules/git/git.sh"
 source "$OPSFORGE_ROOT/modules/cicd/cicd.sh"
 source "$OPSFORGE_ROOT/modules/database/database.sh"
@@ -12,6 +13,7 @@ source "$OPSFORGE_ROOT/modules/monitoring/monitoring.sh"
 source "$OPSFORGE_ROOT/modules/scheduler/scheduler.sh"
 source "$OPSFORGE_ROOT/modules/system/system.sh"
 source "$OPSFORGE_ROOT/modules/self/self.sh"
+source "$OPSFORGE_ROOT/modules/runtimes/runtimes.sh"
 
 # Compact host status shown above the main menu. Every probe is optional and
 # time-limited so a slow Docker daemon cannot stall the console.
@@ -40,15 +42,17 @@ main_menu() {
   while true; do
     intro="$(main_status_panel)"
     choice="$(UI_MENU_INTRO="$intro" UI_MENU_PROMPT='What would you like to manage?' ui_menu 'Home' \
-      'Applications' 'Databases' 'Backup & restore' 'Storage providers' 'CI/CD deployments' \
-      'Git repositories' 'Scheduler' 'Logs' 'Monitoring' 'Server management' 'System tools' 'System check' 'OpsForge (help, update, uninstall)')" || break
+      'Applications' 'Docker' 'Databases' 'Backup & restore' 'Storage providers' 'CI/CD deployments' \
+      'Git repositories' 'Runtimes' 'Scheduler' 'Logs' 'Monitoring' 'Server management' 'System tools' 'System check' 'OpsForge (help, update, uninstall)')" || break
     case "$choice" in
       Applications) ui_open 'Applications' applications_menu;;
+      Docker) ui_open 'Docker' docker_menu;;
       Databases) ui_open 'Databases' database_menu;;
       'Backup & restore') ui_open 'Backup & restore' backup_menu;;
       'Storage providers') ui_open 'Storage providers' storage_menu;;
       'CI/CD deployments') ui_open 'CI/CD deployments' cicd_menu;;
       'Git repositories') ui_open 'Git repositories' git_menu;;
+      Runtimes) ui_open 'Runtimes' runtimes_menu;;
       Scheduler) ui_open 'Scheduler' scheduler_menu;;
       Logs) ui_open 'Logs' logs_menu;;
       Monitoring) ui_open 'Monitoring' monitoring_menu;;

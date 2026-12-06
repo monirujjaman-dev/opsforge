@@ -17,6 +17,7 @@ Commands:
   uninstall            Remove OpsForge from this machine
   backup run NAME      Run a configured backup profile (non-interactive)
   backup catalog       Show the local backup catalog
+  runtime ...          Manage .NET and Node.js versions for systemd apps
 
 Options:
   --check              Inspect runtime dependencies and paths
@@ -89,6 +90,24 @@ Usage:
 Backup profiles live in $OPFORGE_CONFIG_DIR/backups/NAME.yml. Create them and
 install schedules from the console under Backup & restore and Scheduler.
 See docs/backup-and-restore.md.
+HELP
+    ;;
+    runtime) cat <<'HELP'
+Usage:
+  opsforge runtime list
+  opsforge runtime install node [lts|latest|22|22.11.0]
+  opsforge runtime install dotnet [8.0|9.0|LTS|STS|VERSION] [sdk|aspnetcore|dotnet]
+  opsforge runtime remove node VERSION
+  opsforge runtime remove dotnet sdk|Microsoft.NETCore.App|Microsoft.AspNetCore.App VERSION
+  opsforge runtime default node VERSION
+  opsforge runtime pin-sdk DIRECTORY VERSION
+  opsforge runtime use APP node VERSION | APP dotnet CHANNEL
+  opsforge runtime unuse APP
+
+Node.js versions are installed side by side in /opt/nodejs, .NET SDKs and
+runtimes in /opt/dotnet. 'use' makes a systemd app run on that runtime through
+a drop-in unit file. The same actions are in the console under Runtimes.
+See docs/runtimes.md.
 HELP
     ;;
     check|--check) cat <<'HELP'
