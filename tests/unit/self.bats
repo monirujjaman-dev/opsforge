@@ -6,7 +6,8 @@ setup() {
   ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   T="$(mktemp -d)"
   export HOME="$T/home" OPFORGE_BIN_DIR="$T/bin" OPFORGE_REPOSITORY="example/opsforge"
-  unset OPFORGE_CONFIG_DIR OPFORGE_DATA_DIR OPFORGE_LOG_DIR OPFORGE_CONFIG OPFORGE_ASSUME_YES
+  # CI runners set XDG_CONFIG_HOME; the timer tests expect units under $HOME.
+  unset OPFORGE_CONFIG_DIR OPFORGE_DATA_DIR OPFORGE_LOG_DIR OPFORGE_CONFIG OPFORGE_ASSUME_YES XDG_CONFIG_HOME
   mkdir -p "$HOME" "$T/bin" "$T/opt" "$T/stub" "$T/release"
 
   # Installed copy of the current tree (no .git), as install.sh leaves it.
