@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Added `opsforge update`: downloads a GitHub release, checks it against `SHA256SUMS` and the tag like the installer does, and replaces the installation in place (restoring the old version if the swap fails). `--check`, `--version TAG`, `--force`, `--yes`.
+- Added `opsforge uninstall`: removes the launcher and program directory, keeps configuration, data and logs unless `--purge` is given. Uses sudo only for root-owned paths.
+- Added `opsforge help [COMMAND]` and `opsforge COMMAND --help`.
+- Console: new "OpsForge (help, update, uninstall)" menu entry.
+
 ## [0.3.3] - 2026-12-06
 
 - Fixed `open ~/.config/opsforge/...: permission denied` when yq is the snap package (Ubuntu's `snap install yq`). Snap confinement blocks yq from opening files in hidden directories, so OpsForge now always feeds YAML to yq on stdin and no longer uses `yq -i`.

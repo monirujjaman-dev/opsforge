@@ -5,6 +5,8 @@ source "$OPSFORGE_ROOT/core/config.sh"
 source "$OPSFORGE_ROOT/core/executor.sh"
 source "$OPSFORGE_ROOT/core/operation.sh"
 source "$OPSFORGE_ROOT/ui/ui.sh"
+# shellcheck source=modules/help/help.sh
+source "$OPSFORGE_ROOT/modules/help/help.sh"
 
 opsforge_init() {
   opsforge_paths
@@ -15,6 +17,14 @@ opsforge_init() {
   fi
   if [[ "${1:-}" == "--check" ]]; then opsforge_doctor; return 0; fi
   if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then opsforge_help; return 0; fi
+  case "${1:-}" in
+    help) opsforge_help "${2:-}"; return $?;;
+    update|uninstall)
+      # shellcheck source=modules/self/self.sh
+      source "$OPSFORGE_ROOT/modules/self/self.sh"
+      "opsforge_self_$1" "${@:2}"; return $?;;
+  esac
+  if [[ "${2:-}" == "--help" || "${2:-}" == "-h" ]] && opsforge_help_topic "${1:-}"; then return 0; fi
   if [[ "${1:-}" == "backup" && "${2:-}" == "run" ]]; then
     for bin in jq yq flock; do opsforge_require "$bin" || return $?; done
     source "$OPSFORGE_ROOT/modules/backup/backup.sh"
@@ -68,21 +78,4 @@ opsforge_doctor() {
     if command -v "$bin" >/dev/null 2>&1; then printf '  [OK] %s\n' "$bin"; else printf '  [--] %s (optional unless using related feature)\n' "$bin"; fi
   done
   printf 'Config: %s\nData: %s\nLogs: %s\n' "$OPFORGE_CONFIG_DIR" "$OPFORGE_DATA_DIR" "$OPFORGE_LOG_DIR"
-}
-
-opsforge_help() {
-  cat <<'HELP'
-OpsForge - Linux infrastructure management CLI
-
-Usage:
-  ./opsforge.sh             Start interactive console
-  ./opsforge.sh --check     Inspect runtime dependencies and paths
-  ./opsforge.sh --version   Show version
-  ./opsforge.sh --help      Show this help
-  opsforge backup run NAME  Run a configured backup profile (non-interactive)
-  opsforge backup catalog   Show the local backup catalog
-
-Configuration can be overridden with OPFORGE_CONFIG_DIR, OPFORGE_DATA_DIR,
-OPFORGE_LOG_DIR and OPFORGE_CONFIG environment variables.
-HELP
 }
