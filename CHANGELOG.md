@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Added a **System tools** menu: manage systemd services (status, start/stop/restart/reload, enable/disable, logs), create/resize/remove a swap file and set swappiness, disk cleanup with a per-step report of space freed, and timezone/NTP settings. See docs/system-tools.md.
+
 ## [0.3.3] - 2026-12-06
 
 - Fixed `open ~/.config/opsforge/...: permission denied` when yq is the snap package (Ubuntu's `snap install yq`). Snap confinement blocks yq from opening files in hidden directories, so OpsForge now always feeds YAML to yq on stdin and no longer uses `yq -i`.
