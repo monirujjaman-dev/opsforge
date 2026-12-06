@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Added a Docker menu: engine status, install (Docker's get.docker.com script, optional docker group), start/stop/restart/start on boot, disk usage and cleanup (prune) with a confirmation per action; container list, logs (tail or follow), start/stop/restart, open shell, inspect, resource usage and remove; image list. Docker runs through sudo when the user is not in the docker group.
+
 ## [0.3.3] - 2026-12-06
 
 - Fixed `open ~/.config/opsforge/...: permission denied` when yq is the snap package (Ubuntu's `snap install yq`). Snap confinement blocks yq from opening files in hidden directories, so OpsForge now always feeds YAML to yq on stdin and no longer uses `yq -i`.
