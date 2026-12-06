@@ -6,3 +6,8 @@ port: 5432
 database: application
 username: backup_user
 password_env: PRODUCTION_DB_PASSWORD
+# SQL Server only: a directory both SQL Server and OpsForge can use (same path on both).
+# backup_directory: /var/opt/mssql/backup
+# Optional SQL Server restore folders; default to the server's own data/log folders.
+# restore_data_directory: /var/opt/mssql/data
+# restore_log_directory: /var/opt/mssql/data

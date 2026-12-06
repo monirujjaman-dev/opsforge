@@ -15,7 +15,12 @@ database_register() {
   db="$(ui_input 'Database name' '')" || return; user="$(ui_input 'Username' '')" || return
   cred="$(ui_input 'Credential environment variable name (not the password)' "${name^^}_PASSWORD")" || return
   [[ "$cred" =~ ^[A-Z_][A-Z0-9_]*$ ]] || { ui_error 'Credential reference must be an environment variable name.'; return; }
-  jq -n --arg name "$name" --arg engine "$engine" --arg host "$host" --arg port "$port" --arg db "$db" --arg user "$user" --arg cred "$cred" '{version:1,name:$name,engine:$engine,host:$host,port:($port|tonumber),database:$db,username:$user,password_env:$cred}' | yq -P - > "$db_dir/$name.yml"
+  backup_directory=''
+  if [[ "$engine" == mssql ]]; then
+    backup_directory="$(ui_input 'Backup directory shared by SQL Server and OpsForge (absolute path)' '/var/opt/mssql/backup')" || return
+    [[ "$backup_directory" == /* ]] || { ui_error 'Backup directory must be an absolute path.'; return; }
+  fi
+  jq -n --arg name "$name" --arg engine "$engine" --arg host "$host" --arg port "$port" --arg db "$db" --arg user "$user" --arg cred "$cred" --arg bd "$backup_directory" '{version:1,name:$name,engine:$engine,host:$host,port:($port|tonumber),database:$db,username:$user,password_env:$cred} + (if $bd != "" then {backup_directory:$bd} else {} end)' | yq -P - > "$db_dir/$name.yml"
   chmod 600 "$db_dir/$name.yml"; ui_success "Registered $name. Set $cred in the environment before testing/backup."; opsforge_audit "database-register:$name" success
 }
 database_pick() { local files=() names=() f n; while IFS= read -r f; do files+=("$f"); names+=("$(basename "$f" .yml)"); done < <(find "$db_dir" -maxdepth 1 -name '*.yml' | sort); ((${#files[@]})) || return 1; n="$(ui_choose 'Select database' "${names[@]}")" || return 1; printf '%s' "$db_dir/$n.yml"; }

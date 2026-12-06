@@ -49,7 +49,7 @@ After a successful upload, the runner applies the profile's daily, weekly and mo
 
 ## Database adapters
 
-PostgreSQL, MySQL/MariaDB and MongoDB use their native logical dump tools. SQL Server uses native `BACKUP DATABASE` through `sqlcmd` with `COPY_ONLY`, `COMPRESSION` and `CHECKSUM`. See [the SQL Server adapter notes](../adapters/databases/mssql/README.md) for the important co-located/shared-filesystem constraint. SQL Server restore is not yet implemented.
+PostgreSQL, MySQL/MariaDB and MongoDB use their native logical dump tools. SQL Server uses native `BACKUP DATABASE` through `sqlcmd` with `COPY_ONLY`, `COMPRESSION` and `CHECKSUM`. See [the SQL Server adapter notes](../adapters/databases/mssql/README.md) for the important co-located/shared-filesystem constraint.
 
 ## Prerequisites
 
@@ -64,4 +64,14 @@ PostgreSQL, MySQL/MariaDB and MongoDB use their native logical dump tools. SQL S
 
 Always restore into a new database first. Validate schema, row counts, application connectivity and critical business data before switching production traffic. Never treat a successful process exit alone as proof of a valid recovery.
 
-The guided restore currently supports PostgreSQL, MySQL/MariaDB and MongoDB snapshots, and only targets a different database name. It does not overwrite the registered source database. SQL Server restore and automated recovery-drill reports remain future work.
+The guided restore supports PostgreSQL, MySQL/MariaDB, MongoDB and SQL Server snapshots, and only targets a different database name. It does not overwrite the registered source database. Automated recovery-drill reports remain future work.
+
+### SQL Server restore
+
+1. OpsForge checks that the target database does not exist yet.
+2. The snapshot is restored into a temporary folder inside the profile's `backup_directory`, so SQL Server can read the `.bak`.
+3. The `.bak` is checked against the `.sha256` file stored with it at backup time.
+4. SQL Server runs `RESTORE VERIFYONLY ... WITH CHECKSUM`, reads the file list with `RESTORE FILELISTONLY`, and restores with `RESTORE DATABASE ... WITH CHECKSUM, RECOVERY, MOVE ...`. Data and log files get new names based on the target (`<target>.mdf`, `<target>_log.ldf`) in the server's default data and log folders. Set `restore_data_directory` and `restore_log_directory` in the database profile to use other folders.
+5. The restore only counts as successful when the new database is `ONLINE`.
+
+The staged `.bak` is made readable (mode 0644) so the SQL Server service account can open it, and is deleted afterwards whatever the outcome. Keep `backup_directory` itself closed to other users. `REPLACE` is never used.

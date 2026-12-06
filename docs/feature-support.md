@@ -19,7 +19,7 @@
 | MySQL/MariaDB backup/restore | Implemented path | Logical dump; restore to new database |
 | MongoDB backup/restore | Implemented path | mongodump archive; restore namespace remapping |
 | SQL Server backup | Basic | Native BACKUP DATABASE via sqlcmd; SQL Server-local/shared backup path required |
-| SQL Server restore | Not implemented | Native restore and recovery verification remain future work |
+| SQL Server restore | Basic | Native RESTORE DATABASE into a new database with checksum verification and MOVE to new file names; same shared backup path as backup |
 | S3-compatible storage | Implemented via Restic | Requires provider endpoint compatibility and valid credentials |
 | Scheduled unattended backups | Basic | systemd user timers; requires user manager, protected EnvironmentFile and optional lingering for boot-time runs |
 | Backup retention | Implemented command path | Restic forget/prune; operator confirmation required |
@@ -35,7 +35,7 @@ This matrix is deliberately conservative. Test all workflows against your exact 
 - Public GitHub release installer with SHA-256 archive verification (requires published release assets).
 - Optional HTTP health-check gating for Docker Compose deployments. Set `health.enabled: true` and a full `http://` or `https://` `health.endpoint` in an application profile. The deploy polls up to 12 times at five-second intervals (each request has a five-second timeout). The deploy waits for the endpoint and enters the existing Git rollback path if it does not become healthy.
 
-The GitHub Actions workflows use `actions/checkout@v6` and `softprops/action-gh-release@v3`, which target the Node.js 24 Actions runtime. The checksum manifest is not a signed provenance statement. Review release artifacts and installer source before root installation. Robust systemd deployment health checks, proxy configuration management, SQL Server restore, and multi-host orchestration remain outside this release.
+The GitHub Actions workflows use `actions/checkout@v6` and `softprops/action-gh-release@v3`, which target the Node.js 24 Actions runtime. The checksum manifest is not a signed provenance statement. Review release artifacts and installer source before root installation. Robust systemd deployment health checks, proxy configuration management, and multi-host orchestration remain outside this release.
 
 
 ## v0.2.0 Dockerfile notes
@@ -54,4 +54,4 @@ The GitHub Actions workflows use `actions/checkout@v6` and `softprops/action-gh-
 - Scheduled execution uses systemd user timers and a per-profile mode-0600 EnvironmentFile. Enable user lingering if jobs must continue after logout.
 - Backup catalog metadata is local JSONL; Restic remains the source of backup data and encryption.
 - Automatic retention is scoped by the profile tag; `prune` permanently removes unreferenced repository data.
-- SQL Server backup requires a SQL Server-local/shared backup directory accessible to both SQL Server and OpsForge. SQL Server restore is not yet supported.
+- SQL Server backup requires a SQL Server-local/shared backup directory accessible to both SQL Server and OpsForge. SQL Server restore stages the `.bak` in that same directory.
