@@ -51,7 +51,8 @@ opsforge_check_runtime() {
   for bin in bash gum jq yq git curl flock; do command -v "$bin" >/dev/null 2>&1 || missing+=("$bin"); done
   if ((${#missing[@]})); then
     opsforge_warn "Missing recommended/required tools: ${missing[*]}"
-    opsforge_warn "Run ./bootstrap/install.sh or see docs/installation.md"
+    opsforge_warn "Install them with: curl -fsSL https://raw.githubusercontent.com/monirujjaman-dev/opsforge/main/install.sh | sudo bash -s -- --tools-only"
+    opsforge_warn "(from a source checkout: ./bootstrap/install.sh) or see docs/installation.md"
     [[ "${OPFORGE_ALLOW_MISSING_DEPS:-0}" == 1 ]] || return 1
   fi
 }

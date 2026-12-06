@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The installer now installs the tools OpsForge uses: gum, yq (release binary, never the snap), jq, git, curl and flock, plus Docker Engine and Caddy unless declined (`--no-docker`, `--no-caddy`, or answering no). Tools already present are skipped; downloads are SHA-256 checked. Works with apt and dnf on amd64 and arm64. `--tools-only` adds the tools to an existing install. The shared code is in `core/deps.sh`.
+
 ## [0.3.3] - 2026-12-06
 
 - Fixed `open ~/.config/opsforge/...: permission denied` when yq is the snap package (Ubuntu's `snap install yq`). Snap confinement blocks yq from opening files in hidden directories, so OpsForge now always feeds YAML to yq on stdin and no longer uses `yq -i`.
