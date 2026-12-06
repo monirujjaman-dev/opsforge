@@ -10,6 +10,6 @@ jobs:
       - name: Install ShellCheck and Bats
         run: sudo apt-get update && sudo apt-get install -y shellcheck bats
       - name: ShellCheck
-        run: shellcheck opsforge.sh core/*.sh ui/*.sh modules/*/*.sh bootstrap/*.sh scripts/*.sh
+        run: shellcheck install.sh opsforge.sh core/*.sh ui/*.sh modules/*/*.sh bootstrap/*.sh scripts/*.sh
       - name: Unit tests
         run: bats tests/unit

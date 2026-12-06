@@ -6,14 +6,22 @@ command -v sudo >/dev/null 2>&1 || { echo 'sudo is required.' >&2; exit 1; }
 command -v bash >/dev/null 2>&1 || exit 1
 # shellcheck source=/dev/null
 . /etc/os-release
-case "${ID:-}" in ubuntu|debian) ;; *) echo "Unsupported distribution: ${ID:-unknown}. See docs/installation.md"; exit 2;; esac
+case " ${ID:-} ${ID_LIKE:-} " in *" ubuntu "*|*" debian "*|*" fedora "*|*" rhel "*|*" centos "*) ;; *) echo "Unsupported distribution: ${ID:-unknown}. See docs/installation.md"; exit 2;; esac
+# shellcheck source=core/deps.sh
+. "$ROOT/core/deps.sh"
 missing=()
-for b in gum jq yq git curl flock; do command -v "$b" >/dev/null 2>&1 || missing+=("$b"); done
+for b in "${DEPS_REQUIRED[@]}"; do deps_present "$b" || missing+=("$b"); done
 if ((${#missing[@]})); then
   echo "Missing dependencies: ${missing[*]}"
-  echo 'Install gum, jq, yq and git using their official installation instructions, then rerun.'
-  echo 'This installer intentionally does not add third-party package repositories automatically.'
-  exit 1
+  answer=''
+  if [[ "${OPFORGE_ASSUME_YES:-0}" == 1 ]]; then answer=y
+  elif [[ -t 0 ]]; then read -r -p 'Install them now with sudo? [Y/n] ' answer || answer=n; answer="${answer:-y}"
+  fi
+  if [[ ! "$answer" =~ ^[Yy] ]]; then
+    echo 'Install them (see docs/installation.md), or rerun this script and answer yes.'
+    exit 1
+  fi
+  deps_ensure "${missing[@]}" || { echo "Could not install: ${DEPS_FAILED[*]}"; exit 1; }
 fi
 DEST="${OPFORGE_INSTALL_DIR:-$HOME/.local/opt/opsforge}"
 mkdir -p "$(dirname "$DEST")"

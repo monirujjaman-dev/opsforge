@@ -3,7 +3,6 @@
 # Every docker call goes through docker_cli, which adds sudo when the current
 # user cannot reach the Docker socket. Destructive actions ask first.
 
-DOCKER_INSTALL_URL="${DOCKER_INSTALL_URL:-https://get.docker.com}"
 _docker_use_sudo=''
 
 docker_installed() { command -v docker >/dev/null 2>&1; }
@@ -59,14 +58,14 @@ Images: {{.Images}}'
 docker_engine_install() {
   if docker_installed; then ui_info "Docker is already installed: $(docker --version)"; return 0; fi
   opsforge_require curl || return
-  ui_confirm "Install Docker Engine and the Compose plugin using Docker's script from $DOCKER_INSTALL_URL?" || return "$UI_BACK"
-  local script; script="$(mktemp)"
-  if ! curl -fsSL "$DOCKER_INSTALL_URL" -o "$script"; then ui_error 'Could not download the Docker install script.'; rm -f -- "$script"; return 1; fi
-  if ! opsforge_run docker-install opsforge_sudo sh "$script"; then
-    rm -f -- "$script"; ui_error 'Docker installation failed.'; opsforge_audit docker-install failure; return 1
+  ui_confirm "Install Docker Engine and the Compose plugin from Docker's official script or repository?" || return "$UI_BACK"
+  # Same code as the installer (core/deps.sh): get.docker.com, or Docker's
+  # dnf repository on Rocky, Alma and Oracle Linux. Also enables the service.
+  # shellcheck source=core/deps.sh
+  . "$OPSFORGE_ROOT/core/deps.sh"
+  if ! opsforge_run docker-install deps_install_docker; then
+    ui_error 'Docker installation failed.'; opsforge_audit docker-install failure; return 1
   fi
-  rm -f -- "$script"
-  command -v systemctl >/dev/null 2>&1 && opsforge_sudo systemctl enable --now docker
   opsforge_audit docker-install success
   ui_success "Installed $(docker --version)"
   local user="${SUDO_USER:-${USER:-}}"

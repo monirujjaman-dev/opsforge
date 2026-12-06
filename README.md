@@ -26,7 +26,7 @@ OpsForge is an open-source, Bash-based interactive Linux server and application 
 
 SQL Server backup and restore need a backup directory shared by SQL Server and OpsForge. Scheduled jobs require systemd user services and a protected credential EnvironmentFile; see [Backup & restore](docs/backup-and-restore.md).
 
-## Quick install (Ubuntu/Debian)
+## Quick install (Ubuntu/Debian, RHEL family)
 
 After publishing a GitHub Release, install the latest tagged release with:
 
@@ -40,7 +40,14 @@ Pin a specific release:
 curl -fsSL https://raw.githubusercontent.com/monirujjaman-dev/opsforge/main/install.sh | sudo env OPFORGE_VERSION=v0.3.2 bash
 ```
 
-The installer downloads the GitHub release archive, verifies its SHA-256 checksum, and installs the CLI under `/opt/opsforge` with a launcher in `/usr/local/bin`. It does not install dependencies, create credentials, or overwrite an existing installation. The command becomes usable only after the repository and release are public. Review the installer source before piping it to a root shell.
+Skip Docker or Caddy, or install only the tools for an existing install:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/monirujjaman-dev/opsforge/main/install.sh | sudo bash -s -- --no-docker --no-caddy
+curl -fsSL https://raw.githubusercontent.com/monirujjaman-dev/opsforge/main/install.sh | sudo bash -s -- --tools-only
+```
+
+The installer downloads the GitHub release archive, verifies its SHA-256 checksum, and installs the CLI under `/opt/opsforge` with a launcher in `/usr/local/bin`. It then installs the tools OpsForge uses that are missing (gum, yq, jq, git, curl, flock), and asks whether to install Docker Engine and Caddy (without a terminal, or with `--yes`, it installs them). See [installation](docs/installation.md) for where each tool comes from. It does not create credentials or overwrite an existing installation. The command becomes usable only after the repository and release are public. Review the installer source before piping it to a root shell.
 
 ## Quick start
 
