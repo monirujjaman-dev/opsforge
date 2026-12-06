@@ -28,6 +28,7 @@ opsforge_init() {
     return $?
   fi
   opsforge_check_runtime || return $?
+  # shellcheck source=modules/menu.sh
   source "$OPSFORGE_ROOT/modules/menu.sh"
   # Run the interactive controller in a conditional context so one failed
   # external operation does not terminate the entire console under `set -e`.
@@ -58,7 +59,10 @@ opsforge_check_runtime() {
 opsforge_doctor() {
   printf 'OpsForge system check\n=====================\n'
   printf 'Version: '; cat "$OPSFORGE_ROOT/VERSION"
-  printf 'OS: '; . /etc/os-release 2>/dev/null && printf '%s %s\n' "${NAME:-unknown}" "${VERSION_ID:-}"
+  # Read os-release in a subshell so its NAME/VERSION_ID/etc. do not leak
+  # into the caller's environment.
+  # shellcheck source=/dev/null
+  ( . /etc/os-release 2>/dev/null; printf 'OS: %s %s\n' "${NAME:-unknown}" "${VERSION_ID:-}" )
   printf 'Bash: %s\n' "${BASH_VERSION:-unknown}"
   for bin in gum jq yq git curl flock docker restic pg_dump mysqldump mongodump sqlcmd systemctl systemd-analyze; do
     if command -v "$bin" >/dev/null 2>&1; then printf '  [OK] %s\n' "$bin"; else printf '  [--] %s (optional unless using related feature)\n' "$bin"; fi

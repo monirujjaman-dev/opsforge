@@ -13,6 +13,7 @@ main_menu() {
   ui_require_gum || return 1
   while true; do
     ui_header "Linux Infrastructure Management"
+    # shellcheck source=/dev/null
     printf 'Host: %s | OS: %s | Uptime: %s\n\n' "$(hostname)" "$(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-Linux}")" "$(uptime -p 2>/dev/null || echo unknown)"
     local choice
     choice="$(ui_choose 'Select a module' 'Applications' 'Databases' 'Git repositories' 'CI/CD deployments' 'Backup & restore' 'Storage providers' 'Logs' 'Monitoring' 'Server management' 'Scheduler' 'System check' 'Exit')" || return 0

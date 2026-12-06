@@ -4,6 +4,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 [[ "${EUID}" -ne 0 ]] || { echo 'Run as a normal user; installer will use sudo only for system installation.' >&2; exit 1; }
 command -v sudo >/dev/null 2>&1 || { echo 'sudo is required.' >&2; exit 1; }
 command -v bash >/dev/null 2>&1 || exit 1
+# shellcheck source=/dev/null
 . /etc/os-release
 case "${ID:-}" in ubuntu|debian) ;; *) echo "Unsupported distribution: ${ID:-unknown}. See docs/installation.md"; exit 2;; esac
 missing=()
